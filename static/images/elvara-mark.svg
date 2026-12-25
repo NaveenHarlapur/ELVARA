@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" fill="none" role="img" aria-label="ELVARA logo mark">
+  <circle cx="18" cy="18" r="16.5" fill="#DCE8DC" stroke="#174D3A" stroke-width="1.5"/>
+  <path d="M18 27C12.5 23.5 10.2 18.4 11.6 12.6C14.7 11.7 17.1 12.5 18 15C18.9 12.5 21.3 11.7 24.4 12.6C25.8 18.4 23.5 23.5 18 27Z" fill="#174D3A" fill-opacity="0.1" stroke="#174D3A" stroke-width="1.45" stroke-linejoin="round"/>
+  <path d="M18 27V9.5" stroke="#174D3A" stroke-width="1.45" stroke-linecap="round"/>
+  <circle cx="18" cy="9.2" r="2" fill="#E8D48B" stroke="#174D3A" stroke-width="1.1"/>
+</svg>

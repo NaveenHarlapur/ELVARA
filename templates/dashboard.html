@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="dash-section">
+  <div class="container">
+    <div class="dash-layout">
+      <!-- Sidebar Navigation -->
+      <aside class="dash-sidebar" aria-label="Dashboard navigation">
+        <div class="dash-user-card">
+          <div class="dash-avatar" aria-hidden="true">
+            {{ user.full_name[0] | upper }}
+          </div>
+          <div class="dash-user-meta">
+            <strong>{{ user.full_name }}</strong>
+            <span class="role-badge {% if user.role == 'admin' %}role-badge--admin{% endif %}">
+              {{ user.role | capitalize }}
+            </span>
+          </div>
+        </div>
+
+        <nav class="dash-nav">
+          <a href="#overview" class="dash-nav__link is-active">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="4" y="4" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="13" y="4" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="4" y="13" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.6"/>
+              <rect x="13" y="13" width="7" height="7" rx="1.2" stroke="currentColor" stroke-width="1.6"/>
+            </svg>
+            Overview
+          </a>
+          <a href="#profile" class="dash-nav__link">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M5 19.5C5.8 16 8.6 14 12 14C15.4 14 18.2 16 19 19.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            My Profile
+          </a>
+          <a href="#return-requests" class="dash-nav__link">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 11L12 5L20 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M6.5 9.5V19H17.5V9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Medicine Returns
+          </a>
+          {% if user.role == 'admin' %}
+            <a href="{{ url_for('admin_dashboard') }}" class="dash-nav__link dash-nav__link--admin">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3.5L19 6.5V12C19 16.2 15.8 19.4 12 20.5C8.2 19.4 5 16.2 5 12V6.5L12 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+              Admin Console
+            </a>
+          {% endif %}
+        </nav>
+
+        <form method="post" action="{{ url_for('auth.logout') }}" class="dash-logout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn--outline btn--full">
+            Logout
+          </button>
+        </form>
+      </aside>
+
+      <!-- Main Dashboard Area -->
+      <div class="dash-main">
+        <!-- Welcome Banner -->
+        <div class="dash-welcome" id="overview">
+          <div>
+            <p class="eyebrow eyebrow--light">
+              <span class="eyebrow__rule eyebrow__rule--yellow" aria-hidden="true"></span>
+              User Dashboard &middot; Phase 2
+            </p>
+            <h1 class="dash-welcome__title">Welcome, {{ user.full_name }}.</h1>
+            <p class="dash-welcome__text">
+              Your account is active and ready. Medicine packaging scanning and
+              return-request submissions will open here in the next phase.
+            </p>
+          </div>
+          <div class="dash-welcome__badge">
+            <span class="mono-label mono-label--yellow">Account Status</span>
+            <strong>Active &middot; Verified</strong>
+          </div>
+        </div>
+
+        <!-- My Profile -->
+        <section class="dash-panel" id="profile" aria-labelledby="profile-heading">
+          <div class="dash-panel__head">
+            <div>
+              <p class="mono-label">Account Record</p>
+              <h2 class="dash-panel__title" id="profile-heading">My Profile</h2>
+            </div>
+            <span class="role-badge {% if user.role == 'admin' %}role-badge--admin{% endif %}">
+              Role: {{ user.role | capitalize }}
+            </span>
+          </div>
+
+          <dl class="profile-grid">
+            <div class="profile-field">
+              <dt>Full Name</dt>
+              <dd>{{ user.full_name }}</dd>
+            </div>
+            <div class="profile-field">
+              <dt>Email Address</dt>
+              <dd>{{ user.email }}</dd>
+            </div>
+            <div class="profile-field">
+              <dt>Phone Number</dt>
+              <dd class="mono-num">{{ user.phone }}</dd>
+            </div>
+            <div class="profile-field">
+              <dt>Member Since</dt>
+              <dd class="mono-num">{{ user.created_at }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Medicine Return Requests Placeholder -->
+        <section class="dash-panel" id="return-requests" aria-labelledby="returns-heading">
+          <div class="dash-panel__head">
+            <div>
+              <p class="mono-label">Coming Next &middot; Phase 3</p>
+              <h2 class="dash-panel__title" id="returns-heading">Medicine Return Requests</h2>
+            </div>
+            <span class="impact-badge">Placeholder</span>
+          </div>
+
+          <div class="empty-state">
+            <div class="empty-state__icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                <path d="M4 11L12 5L20 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6.5 9.5V19H17.5V9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M9.5 14.5H14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>No return requests yet.</h3>
+            <p>
+              Medicine packaging scanning, OCR detail extraction, manual expiry
+              verification, and return-request submission are intentionally not
+              enabled yet. Once Phase 3 launches, all of your submitted requests
+              and disposal status updates will appear in this section.
+            </p>
+            <a href="{{ url_for('home') }}#how-it-works" class="btn btn--soft">
+              Review the 3-Step Return Process
+            </a>
+          </div>
+        </section>
+
+        <!-- Compact Safety Reminder -->
+        <div class="dash-notice" role="note">
+          <strong>Safety reminder:</strong> Future OCR extraction will only assist with
+          reading printed packaging details and does not determine medicine safety.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Login — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="auth-shell auth-shell--compact">
+      <!-- Left: Forest-Green Brand Panel -->
+      <aside class="auth-aside">
+        <div class="auth-aside__top">
+          <span class="auth-pill">
+            <span class="auth-pill__dot" aria-hidden="true"></span>
+            Member Access
+          </span>
+          <h1 class="auth-aside__title">
+            Welcome back to <em>ELVARA</em>.
+          </h1>
+          <p class="auth-aside__text">
+            Sign in to view your profile details and stay ready for upcoming
+            medicine return tracking and safe disposal updates.
+          </p>
+        </div>
+
+        <div class="auth-note-box">
+          <span class="mono-label mono-label--yellow">Secure Sessions</span>
+          <p>
+            Your session is protected with HTTP-only cookies and CSRF
+            verification. Always log out on shared devices.
+          </p>
+        </div>
+
+        <p class="auth-aside__foot">
+          Need help? This Phase 2 release supports standard User and protected Admin accounts.
+        </p>
+      </aside>
+
+      <!-- Right: Warm-Ivory Login Form -->
+      <div class="auth-card">
+        <div class="auth-card__head">
+          <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>Sign In</p>
+          <h2 class="auth-card__title">Log in to your account</h2>
+          <p class="auth-card__sub">Enter the email address and password associated with your account.</p>
+        </div>
+
+        {% if errors %}
+          <div class="form-alert form-alert--error" role="alert">
+            <ul>
+              {% for error in errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+          {% endif %}
+
+          <div class="field">
+            <label for="login_email" class="field__label">Email Address</label>
+            <input
+              id="login_email"
+              name="email"
+              type="email"
+              class="field__input"
+              value="{{ email }}"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="login_password" class="field__label">Password</label>
+            <div class="field__password">
+              <input
+                id="login_password"
+                name="password"
+                type="password"
+                class="field__input"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              >
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="login_password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--lg btn--full auth-submit">
+            Login
+          </button>
+        </form>
+
+        <p class="auth-card__switch">
+          New to ELVARA?
+          <a href="{{ url_for('auth.signup') }}">Create an account</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

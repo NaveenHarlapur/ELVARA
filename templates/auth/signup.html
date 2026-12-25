@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Create Account — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="auth-shell">
+      <!-- Left: Forest-Green Editorial Brand Panel -->
+      <aside class="auth-aside">
+        <div class="auth-aside__top">
+          <span class="auth-pill">
+            <span class="auth-pill__dot" aria-hidden="true"></span>
+            Account Registration
+          </span>
+          <h1 class="auth-aside__title">
+            Start returning unused medicines <em>with clarity</em>.
+          </h1>
+          <p class="auth-aside__text">
+            Create your free ELVARA household account to prepare for upcoming
+            packaging verification and safe return-request tracking.
+          </p>
+        </div>
+
+        <ul class="auth-benefits">
+          <li>
+            <span class="auth-benefit__num">01</span>
+            <span>Standard accounts are automatically assigned the <strong>User</strong> role.</span>
+          </li>
+          <li>
+            <span class="auth-benefit__num">02</span>
+            <span>Passwords are protected with strong cryptographic hashing—never stored in plain text.</span>
+          </li>
+          <li>
+            <span class="auth-benefit__num">03</span>
+            <span>Future phases will connect your profile to medicine return requests and updates.</span>
+          </li>
+        </ul>
+
+        <p class="auth-aside__foot">
+          OCR identification assists packaging documentation only and does not determine medicine safety.
+        </p>
+      </aside>
+
+      <!-- Right: Warm-Ivory Signup Form -->
+      <div class="auth-card">
+        <div class="auth-card__head">
+          <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>New Account</p>
+          <h2 class="auth-card__title">Sign up for ELVARA</h2>
+          <p class="auth-card__sub">Complete the fields below to create your account.</p>
+        </div>
+
+        {% if errors %}
+          <div class="form-alert form-alert--error" role="alert">
+            <strong>Please review the following:</strong>
+            <ul>
+              {% for error in errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.signup') }}" class="auth-form" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="field">
+            <label for="full_name" class="field__label">Full Name</label>
+            <input
+              id="full_name"
+              name="full_name"
+              type="text"
+              class="field__input"
+              value="{{ form_data.full_name }}"
+              autocomplete="name"
+              placeholder="e.g., Ananya Sharma"
+              required
+            >
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="email" class="field__label">Email Address</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                class="field__input"
+                value="{{ form_data.email }}"
+                autocomplete="email"
+                placeholder="you@example.com"
+                required
+              >
+            </div>
+
+            <div class="field">
+              <label for="phone" class="field__label">Phone Number</label>
+              <input
+                id="phone"
+                name="phone"
+                type="tel"
+                class="field__input"
+                value="{{ form_data.phone }}"
+                autocomplete="tel"
+                placeholder="+91 98765 43210"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="password" class="field__label">Password</label>
+            <div class="field__password">
+              <input
+                id="password"
+                name="password"
+                type="password"
+                class="field__input"
+                autocomplete="new-password"
+                placeholder="Minimum 8 characters"
+                minlength="8"
+                required
+              >
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+            <p class="field__hint">Use at least 8 characters with both letters and numbers.</p>
+          </div>
+
+          <div class="field">
+            <label for="confirm_password" class="field__label">Confirm Password</label>
+            <div class="field__password">
+              <input
+                id="confirm_password"
+                name="confirm_password"
+                type="password"
+                class="field__input"
+                autocomplete="new-password"
+                placeholder="Re-enter your password"
+                minlength="8"
+                required
+              >
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="confirm_password"
+                aria-label="Show confirm password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--lg btn--full auth-submit">
+            Create Account
+          </button>
+        </form>
+
+        <p class="auth-card__switch">
+          Already have an account?
+          <a href="{{ url_for('auth.login') }}">Log in here</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

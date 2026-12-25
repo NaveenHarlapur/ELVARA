@@ -1,0 +1,572 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <!-- ====================================================================
+       1. Asymmetric Layered Hero Section
+       ==================================================================== -->
+  <section class="hero" id="home">
+    <!-- Subtle background architectural botanical geometry -->
+    <div class="hero__bg-accent" aria-hidden="true"></div>
+    <div class="hero__bg-grid" aria-hidden="true"></div>
+
+    <div class="container hero__grid">
+      <div class="hero__content">
+        <p class="pill-eyebrow">
+          <span class="pill-eyebrow__dot" aria-hidden="true"></span>
+          Household Stewardship &middot; Safe Disposal
+        </p>
+
+        <h1 class="hero__title">
+          Give Unused Medicines a <span class="title-highlight"><em>Responsible</em></span> Return
+        </h1>
+
+        <p class="hero__description">
+          ELVARA turns leftover tablets, syrups, and expired strips into a
+          clear, traceable return—guiding households to identify printed
+          packaging details, verify the expiry date by hand, and prepare items
+          for safe, authorized disposal.
+        </p>
+
+        <div class="hero__actions">
+          <button
+            type="button"
+            class="btn btn--primary btn--hero"
+            data-open-modal="return-modal"
+          >
+            <span>Start a Return</span>
+            <span class="btn__circle" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </button>
+
+          <a href="#how-it-works" class="btn btn--soft">
+            Explore the Journey
+          </a>
+        </div>
+
+        <!-- Compact 3-point trust strip with custom line icons -->
+        <ul class="hero__assurances" aria-label="Platform principles">
+          <li>
+            <span class="assurance-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                <rect x="3" y="4.5" width="14" height="11" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M6.5 8.5H13.5M6.5 11.8H10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span>Packaging-label intake</span>
+          </li>
+          <li>
+            <span class="assurance-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M7 10.2L9.2 12.4L13.5 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>Human expiry verification</span>
+          </li>
+          <li>
+            <span class="assurance-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                <path d="M10 3C6.8 6.4 5 9.2 5 11.8C5 14.7 7.2 17 10 17C12.8 17 15 14.7 15 11.8C15 9.2 13.2 6.4 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>Protects water &amp; soil</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Right Column: Custom Layered Medicine Return Composition -->
+      <div class="hero-stage" aria-label="Visual composition showing medicine packaging, expiry-date label, and ELVARA return collection box">
+        <!-- Layered geometric backplates for physical paper depth -->
+        <div class="hero-stage__plate-forest" aria-hidden="true"></div>
+        <div class="hero-stage__plate-yellow" aria-hidden="true"></div>
+        <div class="hero-stage__arch" aria-hidden="true"></div>
+
+        <!-- Subtle botanical corner leaf illustration -->
+        <svg class="hero-stage__botanical" viewBox="0 0 110 130" fill="none" aria-hidden="true">
+          <path d="M22 120C28 84 52 50 96 14" stroke="#A8C7A0" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M40 90C24 85 15 74 16 58C31 60 41 70 40 90Z" fill="#DCE8DC" stroke="#174D3A" stroke-width="1.15"/>
+          <path d="M58 64C76 64 89 55 96 40C80 39 67 47 58 64Z" fill="#A8C7A0" fill-opacity="0.55" stroke="#174D3A" stroke-width="1.15"/>
+          <path d="M62 56C47 50 40 37 42 22C56 26 64 38 62 56Z" fill="#E8D48B" fill-opacity="0.65" stroke="#174D3A" stroke-width="1.1"/>
+        </svg>
+
+        <!-- Main Editorial Photo Frame -->
+        <div class="hero-stage__photo">
+          <img
+            src="{{ url_for('static', filename='images/hero-still-life.jpg') }}"
+            alt="Sealed amber medicine bottle, unmarked matte boxes, cotton-tied return tags, and eucalyptus leaves on warm ivory linen"
+            width="960"
+            height="1280"
+            loading="eager"
+          >
+          <span class="hero-photo-tag">
+            <span class="mono-label">Intake &middot; 01</span>
+            <strong>Sealed Packs</strong>
+          </span>
+        </div>
+
+        <!-- Dotted visual connector tying packaging to expiry sticker and box -->
+        <svg class="hero-stage__connector" viewBox="0 0 360 360" fill="none" aria-hidden="true">
+          <path d="M250 88 C296 122, 304 176, 268 228" stroke="#174D3A" stroke-width="1.4" stroke-dasharray="4 5" stroke-linecap="round"/>
+          <circle cx="250" cy="88" r="3.5" fill="#E8D48B" stroke="#174D3A" stroke-width="1.2"/>
+          <circle cx="268" cy="228" r="3.5" fill="#A8C7A0" stroke="#174D3A" stroke-width="1.2"/>
+        </svg>
+
+        <!-- Layered Expiry-Date Label Sticker (upper-right) -->
+        <div class="hero-card hero-card--expiry">
+          <div class="expiry-tag__top">
+            <span class="expiry-tag__dot" aria-hidden="true"></span>
+            <span class="mono-label mono-label--ochre">Expiry Check</span>
+          </div>
+          <div class="expiry-tag__value mono-num">EXP &middot; 08 / 2026</div>
+          <p class="expiry-tag__sub">Verify date printed on pack before submitting</p>
+        </div>
+
+        <!-- Layered Medicine Packaging Blister Card (mid-left) -->
+        <div class="hero-card hero-card--pack">
+          <div class="mini-pack__head">
+            <span class="mini-pack__badge">Strip / Box</span>
+            <span class="mono-label">LOT B-204</span>
+          </div>
+          <div class="mini-pack__blister" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="mini-pack__foot">
+            <strong>Packaging Label</strong>
+            <span>Illustrative sample</span>
+          </div>
+        </div>
+
+        <!-- Layered Authorized Return / Collection Box (bottom-right) -->
+        <div class="hero-card hero-card--box">
+          <svg class="collection-box-svg" viewBox="0 0 68 62" fill="none" aria-hidden="true">
+            <!-- Box lid / back -->
+            <path d="M10 20L34 8L58 20L34 32L10 20Z" fill="#DCE8DC" stroke="#174D3A" stroke-width="1.5" stroke-linejoin="round"/>
+            <!-- Return slot -->
+            <path d="M24 19.5L44 19.5" stroke="#174D3A" stroke-width="2.4" stroke-linecap="round"/>
+            <!-- Left wall -->
+            <path d="M10 20V46L34 56V32L10 20Z" fill="#174D3A" stroke="#174D3A" stroke-width="1.4" stroke-linejoin="round"/>
+            <!-- Right wall -->
+            <path d="M58 20V46L34 56V32L58 20Z" fill="#23664E" stroke="#174D3A" stroke-width="1.4" stroke-linejoin="round"/>
+            <!-- Ochre tape / label -->
+            <path d="M19 33L29 38V44L19 39V33Z" fill="#E8D48B"/>
+            <!-- Return leaf emblem on box -->
+            <path d="M46 37C43.2 38.6 42.5 41.2 44.1 44.1C46.9 43.2 48.2 40.9 47.6 37.9L46 37Z" fill="#A8C7A0"/>
+          </svg>
+          <div class="collection-box__meta">
+            <span class="mono-label">Collection Box</span>
+            <strong>Authorized Safe Return</strong>
+            <span class="collection-box__pill">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M2.5 6.2L5 8.7L9.5 3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              No flushing or bins
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Subtle Ornamental Section Divider -->
+  <div class="section-divider" aria-hidden="true">
+    <div class="container section-divider__inner">
+      <span class="section-divider__line"></span>
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+        <circle cx="14" cy="14" r="12.5" fill="#F7F6F0" stroke="#A8C7A0" stroke-width="1.2"/>
+        <path d="M14 20.5C10.4 18.2 9 14.9 10 11C12 10.4 13.4 11 14 12.6C14.6 11 16 10.4 18 11C19 14.9 17.6 18.2 14 20.5Z" fill="#DCE8DC" stroke="#174D3A" stroke-width="1.15" stroke-linejoin="round"/>
+        <circle cx="14" cy="7.5" r="1.4" fill="#E8D48B"/>
+      </svg>
+      <span class="section-divider__line"></span>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       2. The Problem — Deep Forest Green Storytelling Band
+       ==================================================================== -->
+  <section class="problem-band" id="problem" aria-labelledby="problem-heading">
+    <div class="problem-band__pattern" aria-hidden="true"></div>
+    <div class="container problem-band__grid">
+      <div class="problem-band__intro">
+        <p class="eyebrow eyebrow--light">
+          <span class="eyebrow__rule eyebrow__rule--yellow" aria-hidden="true"></span>
+          The Quiet Problem
+        </p>
+        <h2 class="problem-band__title" id="problem-heading">
+          What happens when unused medicines stay in the drawer?
+        </h2>
+        <p class="problem-band__lead">
+          Most households never receive clear guidance on how to retire
+          leftover prescriptions or expired strips—so they end up flushed down
+          drains, tossed in regular bins, or forgotten beside active medicines.
+        </p>
+
+        <!-- Custom Contrast Diagram: Improper vs. Responsible Path -->
+        <div class="path-contrast" aria-label="Comparison between improper disposal and responsible return">
+          <div class="path-row path-row--bad">
+            <span class="path-row__tag">Common Path</span>
+            <div class="path-row__steps">
+              <span>Home Drawer</span>
+              <span class="path-arrow" aria-hidden="true">&rarr;</span>
+              <span>Sink / Bin</span>
+              <span class="path-arrow" aria-hidden="true">&rarr;</span>
+              <strong>Water &amp; Soil</strong>
+            </div>
+          </div>
+          <div class="path-row path-row--good">
+            <span class="path-row__tag path-row__tag--good">ELVARA Path</span>
+            <div class="path-row__steps">
+              <span>Scan Pack</span>
+              <span class="path-arrow" aria-hidden="true">&rarr;</span>
+              <span>Verify EXP</span>
+              <span class="path-arrow" aria-hidden="true">&rarr;</span>
+              <strong>Safe Return</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="problem-list">
+        <article class="problem-item">
+          <div class="problem-item__head">
+            <span class="problem-item__icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M12 3C8.2 7.4 6 10.7 6 14C6 17.3 8.7 20 12 20C15.3 20 18 17.3 18 14C18 10.7 15.8 7.4 12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M9.5 14.5C9.8 16 11 17 12.6 17" stroke="#E8D48B" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="problem-item__label">Waterways</span>
+          </div>
+          <h3>Flushing leaves chemical traces behind.</h3>
+          <p>
+            Active pharmaceutical compounds can pass through household drains and
+            conventional treatment, persisting in rivers, lakes, and groundwater.
+          </p>
+        </article>
+
+        <article class="problem-item">
+          <div class="problem-item__head">
+            <span class="problem-item__icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <rect x="4" y="6" width="16" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M8 10.5H16M8 14H12.5" stroke="#E8D48B" stroke-width="1.4" stroke-linecap="round"/>
+                <circle cx="17.5" cy="6.5" r="2.5" fill="#E8D48B"/>
+              </svg>
+            </span>
+            <span class="problem-item__label">Home Safety</span>
+          </div>
+          <h3>Expired strips create avoidable risk.</h3>
+          <p>
+            Keeping unlabeled or out-of-date medicines next to current ones raises
+            the chance of mistaken use for children, guests, and older adults.
+          </p>
+        </article>
+
+        <article class="problem-item">
+          <div class="problem-item__head">
+            <span class="problem-item__icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                <path d="M5 10L12 4L19 10V19C19 19.6 18.6 20 18 20H6C5.4 20 5 19.6 5 19V10Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M9.5 14.5H14.5" stroke="#E8D48B" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M12 12V17" stroke="#E8D48B" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="problem-item__label">Landfills</span>
+          </div>
+          <h3>Household bins aren't built for disposal.</h3>
+          <p>
+            Throwing intact blister foils and bottles into mixed waste breaks
+            accountability and risks environmental seepage and accidental reuse.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       3. Medicine Return Journey — Connected Visual 3-Step Process
+       ==================================================================== -->
+  <section class="section section--journey" id="how-it-works" aria-labelledby="how-heading">
+    <div class="container">
+      <div class="journey-header">
+        <div>
+          <p class="eyebrow">
+            <span class="eyebrow__rule" aria-hidden="true"></span>
+            The Return Journey
+          </p>
+          <h2 class="section__title" id="how-heading">
+            Three connected steps from shelf to safe disposal.
+          </h2>
+        </div>
+        <p class="journey-header__aside">
+          Instead of guessing what goes where, ELVARA walks you through a calm,
+          accountable return sequence—always keeping human verification at the
+          center.
+        </p>
+      </div>
+
+      <!-- Connected Journey Track -->
+      <div class="journey-track-wrap">
+        <!-- Desktop Horizontal Connector Rail (razor-sharp at every width) -->
+        <div class="journey-rail" aria-hidden="true">
+          <span class="journey-rail__line"></span>
+        </div>
+
+        <ol class="journey-grid">
+          {% for step in steps %}
+            <li class="journey-step {% if loop.index == 2 %}journey-step--offset{% endif %} {% if loop.first %}is-active{% endif %}" data-journey-step="{{ step.number }}">
+              <!-- Milestone Node -->
+              <div class="journey-node-row">
+                <button
+                  type="button"
+                  class="journey-node"
+                  data-step-btn="{{ step.number }}"
+                  aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                  aria-label="Highlight step {{ step.number }}: {{ step.title }}"
+                >
+                  {{ step.number }}
+                </button>
+                <span class="journey-stage-label">
+                  {% if step.number == "01" %}Capture{% elif step.number == "02" %}Verify{% else %}Submit{% endif %}
+                </span>
+              </div>
+
+              <!-- Distinct Custom Mini-Illustration per Step -->
+              <div class="journey-visual journey-visual--{{ step.number }}" aria-hidden="true">
+                {% if step.number == "01" %}
+                  <svg viewBox="0 0 260 128" fill="none">
+                    <rect x="6" y="6" width="248" height="116" rx="6" fill="#FCFBF7" stroke="#D8D7CB"/>
+                    <!-- Viewfinder corners -->
+                    <path d="M52 38V24H68M192 24H208V38M208 90V104H192M68 104H52V90" stroke="#174D3A" stroke-width="2.4" stroke-linecap="round"/>
+                    <!-- Medicine box inside scanner -->
+                    <rect x="74" y="34" width="112" height="60" rx="3" fill="#DCE8DC" stroke="#174D3A" stroke-width="1.5"/>
+                    <rect x="86" y="45" width="48" height="8" rx="1.5" fill="#174D3A"/>
+                    <rect x="86" y="59" width="76" height="5" rx="1" fill="#6B8F71"/>
+                    <rect x="86" y="69" width="58" height="5" rx="1" fill="#6B8F71" fill-opacity="0.7"/>
+                    <rect x="148" y="43" width="26" height="12" rx="2" fill="#E8D48B" stroke="#7A5D12" stroke-width="1"/>
+                    <!-- Scan beam -->
+                    <line x1="60" y1="64" x2="200" y2="64" stroke="#7A5D12" stroke-width="1.6" stroke-dasharray="4 4"/>
+                  </svg>
+                {% elif step.number == "02" %}
+                  <svg viewBox="0 0 260 128" fill="none">
+                    <rect x="6" y="6" width="248" height="116" rx="6" fill="#F4EBC8" fill-opacity="0.55" stroke="#DEC980"/>
+                    <!-- Expiry label -->
+                    <rect x="30" y="28" width="136" height="72" rx="4" fill="#FCFBF7" stroke="#174D3A" stroke-width="1.5"/>
+                    <rect x="30" y="28" width="136" height="20" rx="3" fill="#E8D48B"/>
+                    <rect x="42" y="36" width="48" height="4" rx="1" fill="#7A5D12"/>
+                    <rect x="42" y="60" width="84" height="8" rx="1.5" fill="#174D3A"/>
+                    <rect x="42" y="75" width="56" height="6" rx="1" fill="#6B8F71"/>
+                    <rect x="42" y="86" width="98" height="4" rx="1" fill="#D8D7CB"/>
+                    <!-- Check badge overlapping -->
+                    <circle cx="192" cy="64" r="30" fill="#174D3A"/>
+                    <circle cx="192" cy="64" r="24" stroke="#A8C7A0" stroke-width="1.2" stroke-dasharray="3 3"/>
+                    <path d="M180 64.5L188 72.5L205 55.5" stroke="#F7F6F0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                {% else %}
+                  <svg viewBox="0 0 260 128" fill="none">
+                    <rect x="6" y="6" width="248" height="116" rx="6" fill="#DCE8DC" fill-opacity="0.6" stroke="#A8C7A0"/>
+                    <!-- Return docket slipping into box -->
+                    <rect x="94" y="18" width="72" height="46" rx="2" fill="#FCFBF7" stroke="#174D3A" stroke-width="1.4"/>
+                    <rect x="104" y="27" width="38" height="5" rx="1" fill="#174D3A"/>
+                    <rect x="104" y="36" width="50" height="4" rx="1" fill="#6B8F71"/>
+                    <rect x="104" y="45" width="28" height="8" rx="1.5" fill="#E8D48B"/>
+                    <!-- Collection box -->
+                    <path d="M68 60L130 48L192 60L130 74L68 60Z" fill="#A8C7A0" stroke="#174D3A" stroke-width="1.5" stroke-linejoin="round"/>
+                    <line x1="100" y1="60" x2="160" y2="60" stroke="#174D3A" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M68 60V98L130 112V74L68 60Z" fill="#174D3A" stroke="#174D3A" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M192 60V98L130 112V74L192 60Z" fill="#23664E" stroke="#174D3A" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M84 78L108 84V92L84 86V78Z" fill="#E8D48B"/>
+                  </svg>
+                {% endif %}
+              </div>
+
+              <div class="journey-copy">
+                <h3 class="journey-title">{{ step.title }}</h3>
+                <p class="journey-text">{{ step.summary }}</p>
+                <p class="journey-meta">{{ step.note }}</p>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+
+      <!-- Compact Interactive Sample Docket Strip (connects to steps 01-03) -->
+      <div class="docket-bar" aria-live="polite">
+        <div class="docket-bar__controls">
+          <span class="mono-label">Sample Return Slip</span>
+          <div class="docket-bar__pills" role="group" aria-label="Select return stage preview">
+            <button type="button" class="stage-pill is-active" data-step-btn="01" aria-pressed="true">01 Pack</button>
+            <button type="button" class="stage-pill" data-step-btn="02" aria-pressed="false">02 EXP</button>
+            <button type="button" class="stage-pill" data-step-btn="03" aria-pressed="false">03 Docket</button>
+          </div>
+        </div>
+        <p class="docket-bar__readout" id="preview-caption">
+          <strong>Step 01 — Capture:</strong> Frame the outer medicine box or blister foil clearly to surface printed name, strength, and batch labels.
+        </p>
+        <span class="docket-bar__status" id="preview-status-tag">Stage 01 &middot; Capture</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       4. ELVARA's Impact & Purpose — Strong Editorial Spread
+       ==================================================================== -->
+  <section class="section section--impact" id="about" aria-labelledby="why-heading">
+    <div class="container">
+      <div class="impact-spread">
+        <!-- Left: Layered Photo + Offset Sage Backplate + Editorial Quote Plaque -->
+        <div class="impact-visual">
+          <div class="impact-visual__backplate" aria-hidden="true"></div>
+          <figure class="impact-visual__frame">
+            <img
+              src="{{ url_for('static', filename='images/about-pharmacy.jpg') }}"
+              alt="Minimal oak counter with forest-green ceramic tray, unmarked amber bottles, kraft return boxes, and sage leaves in soft daylight"
+              width="1200"
+              height="900"
+              loading="lazy"
+            >
+            <figcaption class="impact-visual__tag">
+              <span class="mono-label">Plate 02</span>
+              <span>Calm, structured collection space</span>
+            </figcaption>
+          </figure>
+
+          <blockquote class="impact-quote">
+            <p>“Safe disposal shouldn’t feel like guesswork—it should feel as natural as returning a glass bottle.”</p>
+            <cite>ELVARA Design Ethos &middot; Phase 1</cite>
+          </blockquote>
+        </div>
+
+        <!-- Right: Purpose Narrative & Impact Rows -->
+        <div class="impact-content">
+          <p class="eyebrow">
+            <span class="eyebrow__rule" aria-hidden="true"></span>
+            Impact &amp; Purpose
+          </p>
+          <h2 class="section__title section__title--lg" id="why-heading">
+            Built to turn hesitation into everyday <em>environmental care</em>.
+          </h2>
+          <p class="impact-content__lead">
+            Why ELVARA matters goes beyond decluttering a shelf. Every properly
+            documented return keeps potentially harmful compounds out of local
+            ecosystems while making homes noticeably safer.
+          </p>
+
+          <div class="impact-rows">
+            {% set impact_badges = ['Water & Soil', 'Home Safety', 'Take-Back'] %}
+            {% for pillar in pillars %}
+              <article class="impact-row">
+                <div class="impact-row__icon" aria-hidden="true">
+                  {% if loop.index == 1 %}
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 3C8.5 7 6.5 10 6.5 13.5C6.5 16.5 9 19 12 19C15 19 17.5 16.5 17.5 13.5C17.5 10 15.5 7 12 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                    </svg>
+                  {% elif loop.index == 2 %}
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 3.5L19 6.5V11.8C19 16 15.8 19.3 12 20.5C8.2 19.3 5 16 5 11.8V6.5L12 3.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                      <path d="M9 12L11 14L15 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  {% else %}
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                      <path d="M4 12C4 7.6 7.6 4 12 4C15.2 4 17.9 5.9 19.2 8.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      <path d="M20 12C20 16.4 16.4 20 12 20C8.8 20 6.1 18.1 4.8 15.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                      <path d="M16.5 8.5H19.5V5.5M7.5 15.5H4.5V18.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  {% endif %}
+                </div>
+                <div class="impact-row__body">
+                  <div class="impact-row__head">
+                    <h3>{{ pillar.title }}</h3>
+                    <span class="impact-badge">{{ impact_badges[loop.index0] }}</span>
+                  </div>
+                  <p>{{ pillar.body }}</p>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Phase Roadmap Bar -->
+      <div class="roadmap-band" aria-label="ELVARA development roadmap">
+        <div class="roadmap-band__intro">
+          <span class="roadmap-stamp">Phase 1 &middot; Active</span>
+          <h3>Building the foundation carefully.</h3>
+        </div>
+        <ol class="roadmap-steps">
+          <li class="roadmap-step is-current">
+            <span class="mono-label">01</span>
+            <strong>UI Foundation</strong>
+            <span>Current release</span>
+          </li>
+          <li class="roadmap-step">
+            <span class="mono-label">02</span>
+            <strong>Packaging OCR</strong>
+            <span>Planned next</span>
+          </li>
+          <li class="roadmap-step">
+            <span class="mono-label">03</span>
+            <strong>Return Intake</strong>
+            <span>Auth &amp; tracking</span>
+          </li>
+          <li class="roadmap-step">
+            <span class="mono-label">04</span>
+            <strong>Take-Back Ops</strong>
+            <span>Authorized routing</span>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================================================================
+       5. Safety Notice — Medication Leaflet Disclosure
+       ==================================================================== -->
+  <section class="section section--notice" id="safety-notice" aria-labelledby="safety-heading">
+    <div class="container">
+      <div class="safety-leaflet" role="note" aria-labelledby="safety-heading">
+        <div class="safety-leaflet__header">
+          <div class="safety-leaflet__header-left">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3.5L21 19.5H3L12 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M12 9.5V13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              <circle cx="12" cy="16.6" r="0.95" fill="currentColor"/>
+            </svg>
+            <span class="safety-leaflet__eyebrow">Important Safety Notice</span>
+          </div>
+          <span class="safety-leaflet__stamp">REF &middot; SAFETY-01</span>
+        </div>
+
+        <div class="safety-leaflet__body-grid">
+          <div>
+            <h2 class="safety-leaflet__title" id="safety-heading">
+              OCR extraction identifies packaging details only—it does not determine medicine safety.
+            </h2>
+            <p class="safety-leaflet__copy">
+              Automated optical character recognition (OCR) planned for ELVARA is
+              strictly a documentation aid for reading printed packaging text such
+              as medicine name, strength, batch number, and expiry date. It
+              <strong>cannot assess</strong> chemical integrity, storage history,
+              contamination, effectiveness, or whether any medicine is safe to
+              use, consume, or redistribute.
+            </p>
+          </div>
+
+          <ul class="safety-leaflet__checks">
+            <li>
+              <span class="mono-label">Rule 01</span>
+              <p>Always verify extracted details directly against the physical box or blister strip.</p>
+            </li>
+            <li>
+              <span class="mono-label">Rule 02</span>
+              <p>Consult a qualified pharmacist or physician before making any medication decision.</p>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

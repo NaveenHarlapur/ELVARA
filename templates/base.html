@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="{{ project.description }}">
+  <title>{% block title %}{{ project.name }} — {{ project.tagline }}{% endblock %}</title>
+
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/elvara-mark.svg') }}">
+
+  <!-- Typography: Editorial serif display, warm humanist sans, technical mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Top Stewardship Strip (calm, editorial product framing) -->
+  <div class="top-banner" role="region" aria-label="Platform status">
+    <div class="container top-banner__inner">
+      <p class="top-banner__text">
+        <span class="top-banner__dot" aria-hidden="true"></span>
+        <span><strong>Phase 2 Active</strong> &middot; Secure Accounts &amp; Role-Based Dashboards</span>
+      </p>
+      <a href="{{ url_for('home') }}#safety-notice" class="top-banner__link">Read OCR Safety Notice</a>
+    </div>
+  </div>
+
+  <!-- Polished Navigation Bar -->
+  <header class="site-header" id="site-header">
+    <div class="container site-header__inner">
+      <div class="brand-group">
+        <a href="{{ url_for('home') }}#home" class="brand" aria-label="ELVARA home">
+          <svg class="brand__mark" viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+            <circle cx="18" cy="18" r="16.5" fill="var(--brand-circle-bg, #DCE8DC)" stroke="currentColor" stroke-width="1.45"/>
+            <path d="M18 27C12.5 23.5 10.2 18.4 11.6 12.6C14.7 11.7 17.1 12.5 18 15C18.9 12.5 21.3 11.7 24.4 12.6C25.8 18.4 23.5 23.5 18 27Z" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M18 27V9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <circle cx="18" cy="9.2" r="2" fill="#E8D48B" stroke="currentColor" stroke-width="1.05"/>
+          </svg>
+          <span class="brand__stack">
+            <span class="brand__wordmark">{{ project.name }}</span>
+            <span class="brand__sub">Safe Return</span>
+          </span>
+        </a>
+      </div>
+
+      <nav class="site-nav" aria-label="Primary navigation">
+        <ul class="site-nav__list">
+          <li><a href="{{ url_for('home') }}#home" class="site-nav__link is-active" data-nav-link>Home</a></li>
+          <li><a href="{{ url_for('home') }}#problem" class="site-nav__link" data-nav-link>The Problem</a></li>
+          <li><a href="{{ url_for('home') }}#how-it-works" class="site-nav__link" data-nav-link>How It Works</a></li>
+          <li><a href="{{ url_for('home') }}#about" class="site-nav__link" data-nav-link>Impact</a></li>
+        </ul>
+      </nav>
+
+      <div class="site-header__actions">
+        {% if current_user %}
+          <a href="{{ url_for('dashboard') }}" class="btn btn--outline-sm">Dashboard</a>
+          {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn--outline-sm btn--admin-link">Admin</a>
+          {% endif %}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn--nav-cta">Logout</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="btn btn--outline-sm">Login</a>
+          <a href="{{ url_for('auth.signup') }}" class="btn btn--nav-cta">Sign Up</a>
+        {% endif %}
+
+        <button
+          type="button"
+          class="nav-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Toggle navigation menu"
+          data-nav-toggle
+        >
+          <span class="nav-toggle__bar"></span>
+          <span class="nav-toggle__bar"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <div class="container mobile-menu__inner">
+        <a href="{{ url_for('home') }}#home" class="mobile-menu__link" data-mobile-link>Home</a>
+        <a href="{{ url_for('home') }}#problem" class="mobile-menu__link" data-mobile-link>The Problem</a>
+        <a href="{{ url_for('home') }}#how-it-works" class="mobile-menu__link" data-mobile-link>How It Works</a>
+        <a href="{{ url_for('home') }}#about" class="mobile-menu__link" data-mobile-link>Impact &amp; Purpose</a>
+        <a href="{{ url_for('home') }}#safety-notice" class="mobile-menu__link" data-mobile-link>Safety Notice</a>
+        <div class="mobile-menu__footer">
+          {% if current_user %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn--primary btn--full" data-mobile-link>Dashboard</a>
+            {% if current_user.role == 'admin' %}
+              <a href="{{ url_for('admin_dashboard') }}" class="btn btn--soft btn--full" data-mobile-link>Admin Console</a>
+            {% endif %}
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn--outline btn--full">Logout</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('auth.signup') }}" class="btn btn--primary btn--full" data-mobile-link>Create Account</a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn--outline btn--full" data-mobile-link>Login</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container flash-stack" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash-banner flash-banner--{{ category }}" role="{{ 'alert' if category in ('error', 'warning') else 'status' }}">
+              <span>{{ message }}</span>
+              <button type="button" class="flash-banner__close" data-dismiss-flash aria-label="Dismiss notification">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Distinctive Forest-Green Footer -->
+  <footer class="site-footer">
+    <!-- Subtle architectural notch divider -->
+    <div class="footer-cap" aria-hidden="true">
+      <svg viewBox="0 0 1440 44" preserveAspectRatio="none" focusable="false">
+        <path d="M0,44 L0,20 Q360,0 720,22 T1440,14 L1440,44 Z" fill="#0F3829"/>
+      </svg>
+    </div>
+
+    <div class="site-footer__body">
+      <div class="container">
+        <div class="footer-callout">
+          <div class="footer-callout__copy">
+            <span class="footer-eyebrow">
+              <span class="footer-eyebrow__dot" aria-hidden="true"></span>
+              Take-Back Readiness
+            </span>
+            <p class="footer-callout__title">
+              Every responsible return protects <em>more than a shelf</em>.
+            </p>
+          </div>
+          <div class="footer-callout__actions">
+            <button
+              type="button"
+              class="btn btn--ochre btn--lg"
+              data-open-modal="return-modal"
+            >
+              Start a Return
+              <svg class="btn__arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <a href="{{ url_for('home') }}#how-it-works" class="footer-text-link">See the 3 steps</a>
+          </div>
+        </div>
+
+        <div class="site-footer__grid">
+          <div class="site-footer__brand">
+            <a href="{{ url_for('home') }}#home" class="brand brand--light" aria-label="ELVARA home">
+              <svg class="brand__mark" viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+                <circle cx="18" cy="18" r="16.5" fill="rgba(168,199,160,0.16)" stroke="#A8C7A0" stroke-width="1.4"/>
+                <path d="M18 27C12.5 23.5 10.2 18.4 11.6 12.6C14.7 11.7 17.1 12.5 18 15C18.9 12.5 21.3 11.7 24.4 12.6C25.8 18.4 23.5 23.5 18 27Z" fill="rgba(168,199,160,0.18)" stroke="#F7F6F0" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M18 27V9.5" stroke="#F7F6F0" stroke-width="1.4" stroke-linecap="round"/>
+                <circle cx="18" cy="9.2" r="2" fill="#E8D48B"/>
+              </svg>
+              <span class="brand__stack">
+                <span class="brand__wordmark">{{ project.name }}</span>
+                <span class="brand__sub brand__sub--light">Safe Return</span>
+              </span>
+            </a>
+            <p class="site-footer__tagline">
+              {{ project.tagline }}
+            </p>
+            <div class="footer-stamp-row">
+              <span class="footer-pill">Phase 1</span>
+              <span class="footer-pill footer-pill--ochre">Python Flask</span>
+            </div>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">Explore</h2>
+            <ul class="site-footer__links">
+              <li><a href="{{ url_for('home') }}#home">Home</a></li>
+              <li><a href="{{ url_for('home') }}#problem">The Problem</a></li>
+              <li><a href="{{ url_for('home') }}#about">Impact &amp; Purpose</a></li>
+              <li><a href="{{ url_for('home') }}#safety-notice">Safety Notice</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">Return Process</h2>
+            <ul class="site-footer__links">
+              <li><a href="{{ url_for('home') }}#how-it-works">01 &middot; Scan Packaging</a></li>
+              <li><a href="{{ url_for('home') }}#how-it-works">02 &middot; Verify Expiry</a></li>
+              <li><a href="{{ url_for('home') }}#how-it-works">03 &middot; Submit Request</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">Project Details</h2>
+            <ul class="site-footer__links site-footer__links--plain">
+              <li>College Mini Project</li>
+              <li>{{ project.phase }}</li>
+              <li>Frontend Foundation</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="site-footer__bottom">
+          <p>&copy; {{ current_year }} {{ project.name }}. All rights reserved.</p>
+          <p class="site-footer__disclaimer">
+            OCR identification assists packaging documentation only and does not determine medicine safety.
+          </p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Phase 1 Preview Modal: Start a Return -->
+  <div
+    class="modal"
+    id="return-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="return-modal-title"
+    hidden
+  >
+    <div class="modal__backdrop" data-close-modal></div>
+    <div class="modal__panel" role="document">
+      <div class="modal__strip">
+        <span class="mono-label">Return Docket Preview &middot; Phase 2</span>
+        <button type="button" class="modal__close" aria-label="Close dialog" data-close-modal>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal__content">
+        <h2 class="modal__title" id="return-modal-title">Medicine return intake opens in Phase 3.</h2>
+        <p class="modal__body">
+          User accounts are now live. Packaging OCR scanning, manual expiry
+          verification, and return-request submission will be added in the next
+          phase. Create your account now so you are ready when intake opens.
+        </p>
+        <div class="modal__note">
+          <strong>Safety reminder:</strong> Keep unused or expired medicines sealed and out of reach of children. Do not flush tablets down sinks or toilets while awaiting authorized collection.
+        </div>
+        <div class="modal__actions">
+          {% if current_user %}
+            <a href="{{ url_for('dashboard') }}" class="btn btn--primary">Go to My Dashboard</a>
+          {% else %}
+            <a href="{{ url_for('auth.signup') }}" class="btn btn--primary">Create an Account</a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn--soft">Login</a>
+          {% endif %}
+          <button type="button" class="btn btn--ghost" data-close-modal>Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</body>
+</html>
