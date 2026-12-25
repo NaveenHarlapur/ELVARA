@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}{{ item.medicine_name }} — Return Request — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="return-section">
+  <div class="container">
+    <div class="return-page-head">
+      <div>
+        <p class="eyebrow">
+          <span class="eyebrow__rule" aria-hidden="true"></span>
+          Return Docket &middot; {{ item.id[:8] | upper }}
+        </p>
+        <h1 class="return-page-title">{{ item.medicine_name }}</h1>
+        <p class="return-page-sub">
+          Submitted on <span class="mono-num">{{ item.created_at_display }}</span>
+          &middot; Category: <strong>{{ item.category }}</strong>
+        </p>
+      </div>
+      <div class="return-page-actions">
+        <span class="status-pill status-pill--lg status-pill--{{ item.status | lower }}">
+          {{ item.status }}
+        </span>
+        <a href="{{ url_for('returns.my_requests') }}" class="btn btn--outline-sm">&larr; Back to My Requests</a>
+      </div>
+    </div>
+
+    <!-- Status Progress Tracker -->
+    <section class="dash-panel tracker-panel" aria-label="Request status tracker">
+      <div class="tracker-head">
+        <span class="mono-label">Status Timeline</span>
+        <span class="cell-muted">Read-only &middot; Updated by authorized ELVARA reviewers</span>
+      </div>
+
+      {% if item.status == 'Rejected' %}
+        <div class="tracker-rejected" role="status">
+          <span class="status-pill status-pill--rejected">Rejected</span>
+          <p>
+            This return request was marked <strong>Rejected</strong>. Please review
+            your packaging details and submit a new request if appropriate.
+          </p>
+        </div>
+      {% else %}
+        {% set step_order = {'Pending': 1, 'Approved': 2, 'Collected': 3} %}
+        {% set current_step = step_order.get(item.status, 1) %}
+        <ol class="status-tracker">
+          <li class="tracker-step {% if current_step >= 1 %}is-done{% endif %} {% if current_step == 1 %}is-current{% endif %}">
+            <span class="tracker-step__dot">01</span>
+            <div>
+              <strong>Pending</strong>
+              <span>Request received and logged</span>
+            </div>
+          </li>
+          <li class="tracker-step {% if current_step >= 2 %}is-done{% endif %} {% if current_step == 2 %}is-current{% endif %}">
+            <span class="tracker-step__dot">02</span>
+            <div>
+              <strong>Approved</strong>
+              <span>Verified for collection routing</span>
+            </div>
+          </li>
+          <li class="tracker-step {% if current_step >= 3 %}is-done{% endif %} {% if current_step == 3 %}is-current{% endif %}">
+            <span class="tracker-step__dot">03</span>
+            <div>
+              <strong>Collected</strong>
+              <span>Transferred to safe disposal</span>
+            </div>
+          </li>
+        </ol>
+      {% endif %}
+    </section>
+
+    <div class="detail-grid">
+      <!-- Request Metadata -->
+      <section class="dash-panel" aria-labelledby="details-heading">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Submitted Record</p>
+            <h2 class="dash-panel__title" id="details-heading">Request Details</h2>
+          </div>
+          <span class="category-tag">{{ item.category }}</span>
+        </div>
+
+        <dl class="profile-grid">
+          <div class="profile-field">
+            <dt>Medicine Name</dt>
+            <dd>{{ item.medicine_name }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Category</dt>
+            <dd>{{ item.category }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Quantity</dt>
+            <dd class="mono-num">{{ item.quantity }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Expiry Date</dt>
+            <dd class="mono-num">{{ item.expiry_date_display }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Submission Date</dt>
+            <dd class="mono-num">{{ item.created_at_display }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Last Updated</dt>
+            <dd class="mono-num">{{ item.updated_at_display }}</dd>
+          </div>
+        </dl>
+
+        <div class="detail-notes">
+          <span class="mono-label">Additional Description</span>
+          <p>
+            {% if item.description %}
+              {{ item.description }}
+            {% else %}
+              <span class="cell-muted">No additional description was provided.</span>
+            {% endif %}
+          </p>
+        </div>
+
+        <div class="detail-ref">
+          <span class="mono-label">Reference ID</span>
+          <code class="mono-num">{{ item.id }}</code>
+        </div>
+      </section>
+
+      <!-- Uploaded Packaging Image -->
+      <section class="dash-panel" aria-labelledby="image-heading">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Private Storage</p>
+            <h2 class="dash-panel__title" id="image-heading">Packaging Image</h2>
+          </div>
+          <span class="impact-badge">Signed URL</span>
+        </div>
+
+        {% if item.signed_image_url %}
+          <figure class="detail-image-frame">
+            <img
+              src="{{ item.signed_image_url }}"
+              alt="Packaging photo for {{ item.medicine_name }}"
+            >
+            <figcaption>
+              Secure, temporary access link generated exclusively for your account.
+            </figcaption>
+          </figure>
+        {% elif item.image_url %}
+          <div class="empty-state">
+            <h3>Packaging image temporarily unavailable</h3>
+            <p>
+              An image is attached to this request, but a temporary access link
+              could not be generated right now. Please refresh shortly.
+            </p>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <h3>No packaging image uploaded</h3>
+            <p>
+              Image upload is optional for medicine return requests. You can
+              continue tracking your request status here.
+            </p>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="safety-callout" role="note" style="margin-top: 1.5rem;">
+      <span class="mono-label safety-callout__label">Safety Notice</span>
+      <p>{{ safety_notice }}</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

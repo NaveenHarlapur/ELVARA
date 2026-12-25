@@ -7,6 +7,7 @@ Public signup always assigns the 'user' role and ignores any tampered role input
 from __future__ import annotations
 
 import hmac
+import logging
 import re
 import secrets
 from functools import wraps
@@ -28,7 +29,14 @@ from flask import (
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import DuplicateEmailError, create_user, get_user_by_email, get_user_by_id
+from supabase_config import SupabaseConnectionError, SupabaseNotConfiguredError
+from supabase_service import (
+    DuplicateProfileError,
+    SupabaseValidationError,
+    create_user_profile,
+)
 
+logger = logging.getLogger(__name__)
 auth_bp = Blueprint("auth", __name__)
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -240,7 +248,8 @@ def signup() -> Any:
         if not errors:
             try:
                 # Role is ALWAYS forced to 'user' for self-registration.
-                create_user(
+                # Passwords/hashes are stored ONLY in SQLite during this phase.
+                local_user = create_user(
                     db_path,
                     full_name=form_data["full_name"],
                     email=form_data["email"],
@@ -251,12 +260,51 @@ def signup() -> Any:
             except DuplicateEmailError:
                 errors.append("An account with this email address already exists.")
             else:
-                flash("Your ELVARA account has been created. Please log in.", "success")
+                sync_notice = _sync_profile_to_supabase(local_user)
+                if sync_notice:
+                    flash(sync_notice, "warning")
+                else:
+                    flash("Your ELVARA account has been created. Please log in.", "success")
                 return redirect(url_for("auth.login"))
 
         return render_template("auth/signup.html", errors=errors, form_data=form_data), 400
 
     return render_template("auth/signup.html", errors=errors, form_data=form_data)
+
+
+def _sync_profile_to_supabase(local_user: dict[str, Any]) -> str | None:
+    """Sync non-sensitive profile fields to Supabase after SQLite signup.
+
+    Never sends passwords or password hashes. Returns an optional warning
+    message if cloud sync could not be completed, or None on success.
+    """
+    if not current_app.config.get("SUPABASE_SYNC_ENABLED", True):
+        return None
+
+    try:
+        create_user_profile(
+            user_id=local_user["supabase_id"],
+            full_name=local_user["full_name"],
+            email=local_user["email"],
+            phone=local_user["phone"],
+            role="user",
+        )
+        return None
+    except DuplicateProfileError:
+        logger.info("Supabase profile already exists for id=%s", local_user.get("supabase_id"))
+        return None
+    except SupabaseNotConfiguredError:
+        logger.warning("Supabase credentials missing; skipping cloud profile sync on signup.")
+        return (
+            "Your ELVARA account was created locally, but cloud profile sync is "
+            "currently unavailable (Supabase credentials not configured)."
+        )
+    except (SupabaseConnectionError, SupabaseValidationError) as exc:
+        logger.warning("Supabase profile sync failed for id=%s: %s", local_user.get("supabase_id"), exc)
+        return (
+            "Your ELVARA account was created, but cloud profile sync failed "
+            "temporarily. You can still log in while it is restored."
+        )
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])

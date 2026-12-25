@@ -233,3 +233,418 @@
     });
   });
 })();
+
+/* ==========================================================================
+   Phase 4: Packaging Image Upload Preview & Drag-and-Drop
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const uploadZone = document.querySelector("[data-upload-zone]");
+  const fileInput = document.querySelector("[data-image-input]");
+  const placeholder = document.querySelector("[data-upload-placeholder]");
+  const preview = document.querySelector("[data-upload-preview]");
+  const previewImg = document.querySelector("[data-preview-img]");
+  const previewName = document.querySelector("[data-preview-name]");
+  const previewSize = document.querySelector("[data-preview-size]");
+  const clearBtn = document.querySelector("[data-clear-image]");
+
+  if (!uploadZone || !fileInput) return;
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function resetPreview() {
+    fileInput.value = "";
+    if (previewImg) previewImg.removeAttribute("src");
+    if (preview) preview.hidden = true;
+    if (placeholder) placeholder.hidden = false;
+  }
+
+  function showPreview(file) {
+    if (!file || !file.type.startsWith("image/")) {
+      resetPreview();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (event) {
+      if (previewImg && event.target) {
+        previewImg.src = String(event.target.result);
+      }
+      if (previewName) previewName.textContent = file.name;
+      if (previewSize) previewSize.textContent = formatBytes(file.size);
+      if (placeholder) placeholder.hidden = true;
+      if (preview) preview.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  fileInput.addEventListener("change", function () {
+    const file = fileInput.files && fileInput.files[0];
+    if (file) {
+      showPreview(file);
+    } else {
+      resetPreview();
+    }
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      resetPreview();
+    });
+  }
+
+  ["dragenter", "dragover"].forEach(function (evtName) {
+    uploadZone.addEventListener(evtName, function () {
+      uploadZone.classList.add("is-dragover");
+    });
+  });
+
+  ["dragleave", "drop"].forEach(function (evtName) {
+    uploadZone.addEventListener(evtName, function () {
+      uploadZone.classList.remove("is-dragover");
+    });
+  });
+})();
+
+/* ==========================================================================
+   Phase 5: OCR Scanner Upload Preview, Drag-and-Drop & JSON Fetch Workflow
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const form = document.querySelector("[data-ocr-form]");
+  const dropzone = document.querySelector("[data-ocr-dropzone]");
+  const input = document.querySelector("[data-ocr-input]");
+  const placeholder = document.querySelector("[data-ocr-placeholder]");
+  const preview = document.querySelector("[data-ocr-preview]");
+  const previewImg = document.querySelector("[data-ocr-preview-img]");
+  const previewName = document.querySelector("[data-ocr-preview-name]");
+  const previewSize = document.querySelector("[data-ocr-preview-size]");
+  const replaceBtn = document.querySelector("[data-ocr-replace]");
+  const clearBtn = document.querySelector("[data-ocr-clear]");
+  const progress = document.querySelector("[data-ocr-progress]");
+  const submitBtn = document.querySelector("[data-ocr-submit]");
+
+  const errorBox = document.querySelector("[data-ocr-error]");
+  const errorList = document.querySelector("[data-ocr-error-list]");
+  const statusBox = document.querySelector("[data-ocr-status]");
+
+  const resultsCard = document.querySelector("[data-ocr-results]");
+  const confBadge = document.querySelector("[data-ocr-conf-badge]");
+  const meter = document.querySelector("[data-ocr-meter]");
+  const meterBar = document.querySelector("[data-ocr-meter-bar]");
+  const warningsWrap = document.querySelector("[data-ocr-warnings]");
+  const warningsList = document.querySelector("[data-ocr-warnings-list]");
+  const fieldName = document.querySelector("[data-ocr-field-name]");
+  const fieldExpiry = document.querySelector("[data-ocr-field-expiry]");
+  const fieldMfg = document.querySelector("[data-ocr-field-mfg]");
+  const fieldBatch = document.querySelector("[data-ocr-field-batch]");
+  const expiryHint = document.querySelector("[data-ocr-expiry-hint]");
+  const mfgHint = document.querySelector("[data-ocr-mfg-hint]");
+  const rawWrap = document.querySelector("[data-ocr-raw-wrap]");
+  const rawSummary = document.querySelector("[data-ocr-raw-summary]");
+  const rawPre = document.querySelector("[data-ocr-raw-pre]");
+
+  if (!form || !dropzone || !input) return;
+
+  const ALLOWED_EXT_RE = /\.(jpe?g|png)$/i;
+  const ALLOWED_MIMES = new Set(["image/jpeg", "image/pjpeg", "image/png", "image/x-png"]);
+  const MAX_BYTES = 5 * 1024 * 1024;
+  const DEFAULT_BTN_HTML = submitBtn ? submitBtn.innerHTML : "Scan Medicine";
+
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  function isSupportedImageFile(file) {
+    if (!file) return false;
+    // Allow fallback by file extension because Windows sometimes reports empty file.type.
+    const mimeOk = !file.type || ALLOWED_MIMES.has(file.type.toLowerCase());
+    const extOk = ALLOWED_EXT_RE.test(file.name || "");
+    return extOk && mimeOk;
+  }
+
+  function showError(message) {
+    if (statusBox) statusBox.hidden = true;
+    if (errorBox && errorList) {
+      errorList.innerHTML = "";
+      const li = document.createElement("li");
+      li.textContent = message;
+      errorList.appendChild(li);
+      errorBox.hidden = false;
+      errorBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function clearMessages() {
+    if (errorBox) errorBox.hidden = true;
+    if (errorList) errorList.innerHTML = "";
+    if (statusBox) {
+      statusBox.hidden = true;
+      statusBox.textContent = "";
+    }
+  }
+
+  function showStatus(message, isWarning) {
+    if (!statusBox) return;
+    statusBox.innerHTML = "";
+    const strong = document.createElement("strong");
+    strong.textContent = isWarning ? "Scan finished with notes" : "Scan complete";
+    const span = document.createElement("span");
+    span.textContent = message;
+    statusBox.appendChild(strong);
+    statusBox.appendChild(span);
+    statusBox.hidden = false;
+  }
+
+  function resetOcrPreview() {
+    input.value = "";
+    if (previewImg) previewImg.removeAttribute("src");
+    if (preview) preview.hidden = true;
+    if (placeholder) placeholder.hidden = false;
+  }
+
+  function showOcrPreview(file) {
+    if (!isSupportedImageFile(file)) {
+      resetOcrPreview();
+      showError("Unsupported file type. Please select a JPG, JPEG, or PNG packaging image.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      resetOcrPreview();
+      showError("Image size must be 5 MB or smaller.");
+      return;
+    }
+
+    clearMessages();
+    const reader = new FileReader();
+    reader.onload = function (event) {
+      if (previewImg && event.target) {
+        previewImg.src = String(event.target.result);
+      }
+      if (previewName) previewName.textContent = file.name;
+      if (previewSize) previewSize.textContent = formatBytes(file.size);
+      if (placeholder) placeholder.hidden = true;
+      if (preview) preview.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function populateResults(result) {
+    if (!resultsCard || !result) return;
+
+    if (fieldName) fieldName.value = result.medicine_name || "";
+    if (fieldExpiry) fieldExpiry.value = result.expiry_date || "";
+    if (fieldMfg) fieldMfg.value = result.mfg_date || "";
+    if (fieldBatch) fieldBatch.value = result.batch_number || "";
+
+    if (expiryHint) {
+      expiryHint.textContent = result.expiry_date_display
+        ? "Detected label: " + result.expiry_date_display
+        : "Left blank if not confidently found — enter manually.";
+    }
+    if (mfgHint) {
+      mfgHint.textContent = result.mfg_date_display
+        ? "Detected MFG: " + result.mfg_date_display
+        : "Optional — kept strictly separate from Expiry Date.";
+    }
+
+    if (confBadge) {
+      if (result.confidence !== null && result.confidence !== undefined) {
+        const label = result.quality_label || "Low";
+        confBadge.className = "ocr-conf-badge ocr-conf-badge--" + label.toLowerCase();
+        confBadge.textContent = label + " Confidence · " + Math.round(Number(result.confidence)) + "%";
+      } else {
+        confBadge.className = "ocr-conf-badge ocr-conf-badge--manual";
+        confBadge.textContent = "Manual Entry";
+      }
+    }
+
+    if (meter && meterBar) {
+      if (result.confidence !== null && result.confidence !== undefined) {
+        meter.hidden = false;
+        meterBar.style.width = Math.max(0, Math.min(100, Number(result.confidence))) + "%";
+      } else {
+        meter.hidden = true;
+      }
+    }
+
+    if (warningsWrap && warningsList) {
+      warningsList.innerHTML = "";
+      const notes = Array.isArray(result.warnings) ? result.warnings : [];
+      if (notes.length > 0) {
+        notes.forEach(function (note) {
+          const li = document.createElement("li");
+          li.textContent = note;
+          warningsList.appendChild(li);
+        });
+        warningsWrap.hidden = false;
+      } else {
+        warningsWrap.hidden = true;
+      }
+    }
+
+    if (rawWrap && rawPre && rawSummary) {
+      const raw = result.raw_text || "";
+      if (raw.trim()) {
+        const lineCount = raw.split(/\r?\n/).length;
+        rawSummary.textContent = "View raw OCR text (" + lineCount + " lines)";
+        rawPre.textContent = raw;
+        rawWrap.hidden = false;
+        rawWrap.open = false;
+      } else {
+        rawPre.textContent = "";
+        rawWrap.hidden = true;
+      }
+    }
+
+    resultsCard.hidden = false;
+    resultsCard.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  input.addEventListener("change", function () {
+    const file = input.files && input.files[0];
+    if (file) {
+      showOcrPreview(file);
+    } else {
+      resetOcrPreview();
+    }
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      resetOcrPreview();
+      clearMessages();
+    });
+  }
+
+  if (replaceBtn) {
+    replaceBtn.addEventListener("click", function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.click();
+    });
+  }
+
+  ["dragenter", "dragover"].forEach(function (evtName) {
+    dropzone.addEventListener(evtName, function (event) {
+      event.preventDefault();
+      dropzone.classList.add("is-dragover");
+    });
+  });
+
+  dropzone.addEventListener("dragleave", function () {
+    dropzone.classList.remove("is-dragover");
+  });
+
+  dropzone.addEventListener("drop", function (event) {
+    event.preventDefault();
+    dropzone.classList.remove("is-dragover");
+    const files = event.dataTransfer && event.dataTransfer.files;
+    if (!files || !files.length) return;
+    try {
+      const dt = new DataTransfer();
+      dt.items.add(files[0]);
+      input.files = dt.files;
+    } catch (err) {
+      console.warn("DataTransfer unavailable; falling back to native drop.", err);
+    }
+    showOcrPreview(files[0]);
+  });
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    clearMessages();
+
+    const file = input.files && input.files[0];
+    if (!file) {
+      showError("Please choose a JPG, JPEG, or PNG medicine packaging image before clicking Scan Medicine.");
+      return;
+    }
+    if (!isSupportedImageFile(file)) {
+      showError("Only JPG, JPEG, and PNG images are accepted for OCR scanning.");
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      showError("Image size must be 5 MB or smaller.");
+      return;
+    }
+
+    const csrfInput = form.querySelector('input[name="csrf_token"]');
+    const formData = new FormData();
+    if (csrfInput) {
+      formData.append("csrf_token", csrfInput.value);
+    }
+    formData.append("ocr_image", file);
+
+    if (progress) progress.hidden = false;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Scanning…";
+    }
+
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+        },
+        credentials: "same-origin",
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      let payload = null;
+      if (contentType.includes("application/json")) {
+        payload = await response.json();
+      } else {
+        const text = await response.text();
+        console.error("Unexpected non-JSON OCR response:", response.status, text.slice(0, 300));
+        showError("Unexpected server response (HTTP " + response.status + "). Please refresh the page and check Flask terminal logs.");
+        return;
+      }
+
+      if (!response.ok || !payload.ok) {
+        const message = (payload && payload.error) || ("OCR scan failed (HTTP " + response.status + ").");
+        console.error("OCR scan failed:", response.status, payload);
+        showError(message);
+        if (response.status === 503 || response.status === 422) {
+          populateResults({
+            medicine_name: "",
+            expiry_date: "",
+            mfg_date: "",
+            batch_number: "",
+            raw_text: "",
+            confidence: null,
+            quality_label: "Manual Entry",
+            warnings: [message],
+          });
+        }
+        return;
+      }
+
+      showStatus(payload.message || "Scan complete.", payload.level === "warning");
+      populateResults(payload.result);
+    } catch (err) {
+      console.error("OCR network/request error:", err);
+      showError("Could not reach the OCR server. Make sure Flask is running and try again.");
+    } finally {
+      if (progress) progress.hidden = true;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = DEFAULT_BTN_HTML;
+      }
+    }
+  });
+})();

@@ -1,13 +1,14 @@
 """ELVARA - Smart Medicine Return and Safe Disposal Platform.
 
-Phase 2 Authentication: Preserves the public landing page while adding
-SQLite-backed user registration, login, logout, role-based access control,
-a protected user dashboard, and a protected admin dashboard placeholder.
+Phase 5 — OCR-Based Medicine Information Extraction: Preserves the landing page,
+auth, dashboards, Supabase profiles, and medicine return request system while
+adding local Tesseract OCR + OpenCV packaging scanning with human verification.
 """
 
 from __future__ import annotations
 
 import getpass
+import logging
 import os
 import secrets
 from datetime import datetime, timedelta
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import click
-from flask import Flask, jsonify, render_template, render_template_string
+from flask import Flask, jsonify, render_template, render_template_string, request
 from werkzeug.security import generate_password_hash
 
 from auth import (
@@ -34,11 +35,36 @@ from database import (
     init_db,
     list_users,
 )
+from ocr import ocr_bp
+from returns import SAFETY_NOTICE_TEXT, returns_bp
+from returns_service import (
+    MAX_IMAGE_BYTES,
+    compute_return_stats,
+    list_user_medicine_returns,
+)
+from supabase_config import (
+    SupabaseConnectionError,
+    SupabaseNotConfiguredError,
+    is_supabase_configured,
+)
+from supabase_service import (
+    DuplicateProfileError,
+    SupabaseValidationError,
+    create_user_profile,
+    get_user_profile_by_id,
+)
+
+logger = logging.getLogger(__name__)
+if not logging.getLogger().handlers:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
 
 PROJECT_META: dict[str, Any] = {
     "name": "ELVARA",
     "tagline": "Smart Medicine Return and Safe Disposal Platform",
-    "phase": "Phase 2 — Authentication",
+    "phase": "Phase 5 — OCR Scanning",
     "description": (
         "A responsible medicine return platform designed to help households "
         "identify unused or expired medicine packaging and route it toward "
@@ -140,6 +166,9 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app.config.from_mapping(
         SECRET_KEY=_load_or_create_secret_key(instance_dir),
         DATABASE=str(default_db),
+        SUPABASE_SYNC_ENABLED=True,
+        # Allow slightly above 5 MB image for multipart form overhead.
+        MAX_CONTENT_LENGTH=MAX_IMAGE_BYTES + 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=(
@@ -157,8 +186,10 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     if not app.config.get("TESTING"):
         ensure_admin_from_env(app.config["DATABASE"])
 
-    # Register authentication blueprint.
+    # Register blueprints.
     app.register_blueprint(auth_bp)
+    app.register_blueprint(returns_bp)
+    app.register_blueprint(ocr_bp)
 
     @app.context_processor
     def inject_globals() -> dict[str, Any]:
@@ -183,13 +214,14 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     @app.route("/health")
     def health() -> tuple[Any, int]:
-        """Lightweight readiness check for local verification."""
+        """Lightweight readiness check for local verification (no secrets exposed)."""
         return (
             jsonify(
                 {
                     "status": "ok",
                     "app": PROJECT_META["name"],
                     "phase": PROJECT_META["phase"],
+                    "supabase_configured": is_supabase_configured(),
                 }
             ),
             200,
@@ -201,9 +233,70 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     @app.route("/dashboard")
     @login_required
     def dashboard() -> str:
-        """Protected dashboard for authenticated users."""
-        user = load_current_user()
-        return render_template("dashboard.html", user=user)
+        """Protected dashboard for authenticated users.
+
+        Fetches profile details and medicine return requests from Supabase
+        PostgreSQL using the user's linked UUID, falling back cleanly to the
+        local SQLite record if Supabase is unconfigured or unreachable.
+        """
+        local_user = load_current_user()
+        assert local_user is not None
+
+        profile = local_user
+        profile_source = "sqlite"
+        profile_notice: str | None = None
+        all_returns: list[dict[str, Any]] = []
+        returns_notice: str | None = None
+
+        supabase_id = local_user.get("supabase_id")
+        if supabase_id and app.config.get("SUPABASE_SYNC_ENABLED", True):
+            try:
+                cloud_profile = get_user_profile_by_id(supabase_id)
+            except SupabaseNotConfiguredError:
+                logger.info("Supabase not configured; displaying local profile for dashboard.")
+                profile_notice = "Supabase credentials are not configured; showing your local account record."
+            except (SupabaseConnectionError, SupabaseValidationError) as exc:
+                logger.warning("Could not load Supabase profile for id=%s: %s", supabase_id, exc)
+                profile_notice = "Unable to reach Supabase right now; showing your local account record."
+            else:
+                if cloud_profile is not None:
+                    # Keep role authoritative from local auth record during hybrid phase.
+                    profile = {
+                        **local_user,
+                        "id": cloud_profile.get("id", supabase_id),
+                        "full_name": cloud_profile.get("full_name") or local_user["full_name"],
+                        "email": cloud_profile.get("email") or local_user["email"],
+                        "phone": cloud_profile.get("phone") or local_user["phone"],
+                        "created_at": cloud_profile.get("created_at") or local_user["created_at"],
+                        "updated_at": cloud_profile.get("updated_at"),
+                    }
+                    profile_source = "supabase"
+                else:
+                    profile_notice = "Your profile has not been synced to Supabase yet; showing your local record."
+
+            try:
+                all_returns = list_user_medicine_returns(supabase_id)
+            except SupabaseNotConfiguredError:
+                returns_notice = "Connect Supabase via .env to submit and track cloud medicine return requests."
+            except SupabaseConnectionError as exc:
+                logger.warning("Could not load medicine returns for id=%s: %s", supabase_id, exc)
+                returns_notice = "Unable to load your medicine return requests from Supabase right now."
+        elif not supabase_id:
+            profile_notice = "Legacy local account not yet linked to Supabase."
+
+        return_stats = compute_return_stats(all_returns)
+        recent_returns = all_returns[:5]
+
+        return render_template(
+            "dashboard.html",
+            user=profile,
+            profile_source=profile_source,
+            profile_notice=profile_notice,
+            return_stats=return_stats,
+            recent_returns=recent_returns,
+            returns_notice=returns_notice,
+            safety_notice=SAFETY_NOTICE_TEXT,
+        )
 
     @app.route("/admin")
     @admin_required
@@ -255,7 +348,57 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
         except DuplicateEmailError as exc:
             raise click.ClickException(str(exc)) from exc
 
-        click.echo(f"Created admin account: {created['email']} (id={created['id']})")
+        try:
+            create_user_profile(
+                user_id=created["supabase_id"],
+                full_name=created["full_name"],
+                email=created["email"],
+                phone=created["phone"],
+                role="admin",
+            )
+            sync_status = "synced to Supabase"
+        except (SupabaseNotConfiguredError, SupabaseConnectionError, DuplicateProfileError, SupabaseValidationError) as exc:
+            sync_status = f"local only ({type(exc).__name__})"
+
+        click.echo(f"Created admin account: {created['email']} (id={created['id']}, {sync_status})")
+
+    @app.errorhandler(413)
+    def payload_too_large(_error: Exception) -> Any:
+        """Handle oversized file uploads cleanly without crashing."""
+        if (
+            request.headers.get("X-Requested-With") == "XMLHttpRequest"
+            or "application/json" in request.headers.get("Accept", "")
+        ):
+            return (
+                jsonify(
+                    {
+                        "ok": False,
+                        "error": "Uploaded image is too large. Please upload a JPG, JPEG, or PNG image under 5 MB.",
+                    }
+                ),
+                413,
+            )
+        template = """
+        {% extends "base.html" %}
+        {% block title %}File Too Large — ELVARA{% endblock %}
+        {% block content %}
+        <section class="not-found">
+          <div class="container not-found__inner">
+            <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>Error 413</p>
+            <h1 class="not-found__title">Uploaded image is too large.</h1>
+            <p class="not-found__body">
+              Uploaded images must be 5 MB or smaller. Please choose a smaller
+              packaging photo and try again.
+            </p>
+            <div class="hero__actions">
+              <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--primary">Back to OCR Scanner</a>
+              <a href="{{ url_for('returns.new_request') }}" class="btn btn--soft">Back to Return Form</a>
+            </div>
+          </div>
+        </section>
+        {% endblock %}
+        """
+        return render_template_string(template), 413
 
     @app.errorhandler(404)
     def page_not_found(_error: Exception) -> tuple[str, int]:

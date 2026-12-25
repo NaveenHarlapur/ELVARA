@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}Submit Medicine Return — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="return-section">
+  <div class="container">
+    <div class="return-page-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>Step 4 &middot; Return Intake</p>
+        <h1 class="return-page-title">Submit a Medicine Return Request</h1>
+        <p class="return-page-sub">
+          Log unused or expired medicines clearly so your return request can be
+          reviewed and routed toward authorized safe disposal.
+        </p>
+      </div>
+      <div class="return-page-actions">
+        <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--outline-sm">Scan Packaging (OCR)</a>
+        <a href="{{ url_for('returns.my_requests') }}" class="btn btn--outline-sm">My Requests</a>
+        <a href="{{ url_for('dashboard') }}" class="btn btn--soft">Back to Dashboard</a>
+      </div>
+    </div>
+
+    <div class="return-layout">
+      <!-- Primary Form Card -->
+      <div class="return-form-card">
+        <div class="return-form-card__head">
+          <div>
+            <span class="mono-label">Return Docket Form</span>
+            <h2>Medicine Details</h2>
+          </div>
+          <span class="status-pill status-pill--pending">Starts as Pending</span>
+        </div>
+
+        {% if ocr_meta %}
+          <div class="ocr-prefill-banner" role="status">
+            <strong>Verified OCR details loaded.</strong>
+            <span>
+              Please double-check the medicine name and expiry date below, then
+              select category and quantity to complete your return request.
+              {% if ocr_meta.mfg_date %} &middot; MFG: <strong class="mono-num">{{ ocr_meta.mfg_date }}</strong>{% endif %}
+              {% if ocr_meta.batch_number %} &middot; Batch: <strong class="mono-num">{{ ocr_meta.batch_number }}</strong>{% endif %}
+            </span>
+          </div>
+        {% endif %}
+
+        {% if errors %}
+          <div class="form-alert form-alert--error" role="alert">
+            <strong>Please review the following before submitting:</strong>
+            <ul>
+              {% for error in errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form
+          method="post"
+          action="{{ url_for('returns.new_request') }}"
+          enctype="multipart/form-data"
+          class="return-form"
+          novalidate
+        >
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <!-- 01: Core Medicine Identification -->
+          <fieldset class="form-group-block">
+            <legend class="form-group-legend">
+              <span class="form-step-badge">01</span>
+              Identify the medicine
+            </legend>
+
+            <div class="field">
+              <label for="medicine_name" class="field__label">
+                Medicine Name <span class="req-mark" aria-hidden="true">*</span>
+              </label>
+              <input
+                id="medicine_name"
+                name="medicine_name"
+                type="text"
+                class="field__input"
+                value="{{ form_data.medicine_name }}"
+                placeholder="e.g., Paracetamol 500 mg strip"
+                maxlength="150"
+                required
+              >
+              <p class="field__hint">Include strength or dosage if printed on the outer packaging.</p>
+            </div>
+
+            <div class="field">
+              <span class="field__label" id="category-label">
+                Medicine Category <span class="req-mark" aria-hidden="true">*</span>
+              </span>
+              <div class="category-grid" role="radiogroup" aria-labelledby="category-label">
+                {% for cat in categories %}
+                  <label class="category-chip">
+                    <input
+                      type="radio"
+                      name="category"
+                      value="{{ cat }}"
+                      {% if form_data.category == cat %}checked{% endif %}
+                      required
+                    >
+                    <span class="category-chip__body">
+                      <span class="category-chip__dot" aria-hidden="true"></span>
+                      <span>{{ cat }}</span>
+                    </span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- 02: Quantity & Expiry -->
+          <fieldset class="form-group-block">
+            <legend class="form-group-legend">
+              <span class="form-step-badge">02</span>
+              Quantity and expiry date
+            </legend>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="quantity" class="field__label">
+                  Quantity <span class="req-mark" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="quantity"
+                  name="quantity"
+                  type="number"
+                  min="1"
+                  max="10000"
+                  step="1"
+                  inputmode="numeric"
+                  class="field__input mono-num"
+                  value="{{ form_data.quantity }}"
+                  placeholder="e.g., 10"
+                  required
+                >
+                <p class="field__hint">Count of tablets, capsules, bottles, vials, or packs.</p>
+              </div>
+
+              <div class="field">
+                <label for="expiry_date" class="field__label">
+                  Expiry Date <span class="req-mark" aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="expiry_date"
+                  name="expiry_date"
+                  type="date"
+                  class="field__input mono-num"
+                  value="{{ form_data.expiry_date }}"
+                  required
+                >
+                <p class="field__hint">Copy the EXP date printed on the strip or box.</p>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- 03: Packaging Image & Notes -->
+          <fieldset class="form-group-block">
+            <legend class="form-group-legend">
+              <span class="form-step-badge">03</span>
+              Packaging photo and notes <span class="optional-tag">Optional</span>
+            </legend>
+
+            <div class="field">
+              <label for="packaging_image" class="field__label">Medicine Packaging Image</label>
+              <label class="upload-zone" for="packaging_image" data-upload-zone>
+                <input
+                  id="packaging_image"
+                  name="packaging_image"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  class="upload-zone__input"
+                  data-image-input
+                >
+                <div class="upload-zone__placeholder" data-upload-placeholder>
+                  <div class="upload-zone__icon" aria-hidden="true">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                      <rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                      <circle cx="9" cy="10.5" r="1.5" fill="currentColor"/>
+                      <path d="M5 16.5L10.5 11.5L14 14.5L16.5 12.5L19.5 16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </div>
+                  <strong>Upload a clear photo of the packaging</strong>
+                  <span>JPG, PNG, or WebP &middot; Maximum 5 MB &middot; Stored privately</span>
+                </div>
+                <div class="upload-zone__preview" data-upload-preview hidden>
+                  <img alt="Selected packaging preview" data-preview-img>
+                  <div class="upload-zone__meta">
+                    <strong data-preview-name></strong>
+                    <span data-preview-size></span>
+                    <button type="button" class="btn btn--outline-sm" data-clear-image>Remove image</button>
+                  </div>
+                </div>
+              </label>
+              <p class="field__hint">
+                Stored securely in a private bucket and visible only on your own request details page.
+              </p>
+            </div>
+
+            <div class="field">
+              <label for="description" class="field__label">Additional Description</label>
+              <textarea
+                id="description"
+                name="description"
+                rows="4"
+                maxlength="1000"
+                class="field__input field__textarea"
+                placeholder="e.g., Partially used blister strip kept sealed in original carton. No loose tablets."
+              >{{ form_data.description }}</textarea>
+              <p class="field__hint">Optional packaging condition notes (up to 1,000 characters).</p>
+            </div>
+          </fieldset>
+
+          <div class="return-form__footer">
+            <button type="submit" class="btn btn--primary btn--lg">
+              Submit Return Request
+              <svg class="btn__arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <a href="{{ url_for('dashboard') }}" class="btn btn--ghost">Cancel</a>
+          </div>
+        </form>
+      </div>
+
+      <!-- Guidance Sidebar -->
+      <aside class="return-aside">
+        <div class="aside-card aside-card--forest">
+          <span class="mono-label mono-label--yellow">What happens next</span>
+          <h3>4-stage return lifecycle</h3>
+          <ol class="lifecycle-list">
+            <li>
+              <span class="status-dot status-dot--pending" aria-hidden="true"></span>
+              <div>
+                <strong>Pending</strong>
+                <p>Assigned automatically on submission while your entry awaits review.</p>
+              </div>
+            </li>
+            <li>
+              <span class="status-dot status-dot--approved" aria-hidden="true"></span>
+              <div>
+                <strong>Approved</strong>
+                <p>Confirmed for authorized collection routing by an ELVARA reviewer.</p>
+              </div>
+            </li>
+            <li>
+              <span class="status-dot status-dot--collected" aria-hidden="true"></span>
+              <div>
+                <strong>Collected</strong>
+                <p>Handed over to the authorized safe disposal channel.</p>
+              </div>
+            </li>
+            <li>
+              <span class="status-dot status-dot--rejected" aria-hidden="true"></span>
+              <div>
+                <strong>Rejected</strong>
+                <p>Flagged if packaging details are incomplete or ineligible for return.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="aside-card">
+          <span class="mono-label">Safe Handling Tips</span>
+          <ul class="tips-list">
+            <li>Keep tablets and capsules inside their original blister strips or bottles.</li>
+            <li>Tightly cap liquid syrups before placing them in a sealed bag.</li>
+            <li>Do not flush unused medicines down sinks or toilets.</li>
+            <li>Store pending returns out of reach of children and pets.</li>
+          </ul>
+        </div>
+
+        <div class="safety-callout" role="note">
+          <span class="mono-label safety-callout__label">Safety Notice</span>
+          <p>{{ safety_notice }}</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

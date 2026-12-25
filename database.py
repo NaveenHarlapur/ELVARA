@@ -1,14 +1,17 @@
-"""Database layer for ELVARA user storage (SQLite).
+"""Database layer for ELVARA local authentication storage (SQLite).
 
-This module isolates all persistence logic behind simple repository
-functions so SQLite can later be swapped for Firebase Firestore without
-modifying authentication routes, templates, or role guards.
+During Phase 3, SQLite temporarily stores credentials for Flask-session
+authentication (`password_hash`) while user profiles (without passwords) are
+synced to and fetched from Supabase PostgreSQL via `supabase_service.py`.
+Keeping this layer isolated allows future migration to Supabase Auth without
+rewriting templates or role guards.
 """
 
 from __future__ import annotations
 
 import os
 import sqlite3
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,12 +55,13 @@ def _row_to_dict(row: sqlite3.Row | None, *, include_password: bool = False) -> 
 
 
 def init_db(db_path: str | Path) -> None:
-    """Create the users table if it does not already exist."""
+    """Create or migrate the local SQLite users table."""
     with _connect(db_path) as conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                supabase_id TEXT,
                 full_name TEXT NOT NULL,
                 email TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 phone TEXT NOT NULL,
@@ -65,6 +69,20 @@ def init_db(db_path: str | Path) -> None:
                 role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'admin')),
                 created_at TEXT NOT NULL
             )
+            """
+        )
+        # Safely migrate existing Phase 2 databases missing `supabase_id`.
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(users)").fetchall()
+        }
+        if "supabase_id" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN supabase_id TEXT")
+        conn.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_users_supabase_id
+            ON users(supabase_id)
+            WHERE supabase_id IS NOT NULL
             """
         )
         conn.commit()
@@ -78,32 +96,48 @@ def create_user(
     phone: str,
     password_hash: str,
     role: str = "user",
+    supabase_id: str | None = None,
 ) -> dict[str, Any]:
     """Insert a new user record and return the sanitized user dictionary.
 
     Raises:
-        ValueError: If role is invalid.
+        ValueError: If role or supabase_id is invalid.
         DuplicateEmailError: If email already exists in the users table.
     """
     if role not in VALID_ROLES:
         raise ValueError(f"Unsupported role: {role!r}")
 
     normalized_email = email.strip().lower()
+    normalized_supabase_id = (
+        str(uuid.UUID(supabase_id.strip())) if supabase_id else str(uuid.uuid4())
+    )
     created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
     try:
         with _connect(db_path) as conn:
             cursor = conn.execute(
                 """
-                INSERT INTO users (full_name, email, phone, password_hash, role, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO users (supabase_id, full_name, email, phone, password_hash, role, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (full_name.strip(), normalized_email, phone.strip(), password_hash, role, created_at),
+                (
+                    normalized_supabase_id,
+                    full_name.strip(),
+                    normalized_email,
+                    phone.strip(),
+                    password_hash,
+                    role,
+                    created_at,
+                ),
             )
             conn.commit()
             user_id = cursor.lastrowid
             row = conn.execute(
-                "SELECT id, full_name, email, phone, role, created_at FROM users WHERE id = ?",
+                """
+                SELECT id, supabase_id, full_name, email, phone, role, created_at
+                FROM users
+                WHERE id = ?
+                """,
                 (user_id,),
             ).fetchone()
     except sqlite3.IntegrityError as exc:
@@ -112,6 +146,21 @@ def create_user(
     result = _row_to_dict(row)
     assert result is not None
     return result
+
+
+def set_user_supabase_id(
+    db_path: str | Path,
+    user_id: int | str,
+    supabase_id: str,
+) -> None:
+    """Associate an existing local SQLite user with a Supabase profile UUID."""
+    normalized_supabase_id = str(uuid.UUID(supabase_id.strip()))
+    with _connect(db_path) as conn:
+        conn.execute(
+            "UPDATE users SET supabase_id = ? WHERE id = ?",
+            (normalized_supabase_id, user_id),
+        )
+        conn.commit()
 
 
 def get_user_by_email(
@@ -125,7 +174,7 @@ def get_user_by_email(
     with _connect(db_path) as conn:
         row = conn.execute(
             """
-            SELECT id, full_name, email, phone, password_hash, role, created_at
+            SELECT id, supabase_id, full_name, email, phone, password_hash, role, created_at
             FROM users
             WHERE LOWER(email) = ?
             """,
@@ -144,7 +193,7 @@ def get_user_by_id(
     with _connect(db_path) as conn:
         row = conn.execute(
             """
-            SELECT id, full_name, email, phone, password_hash, role, created_at
+            SELECT id, supabase_id, full_name, email, phone, password_hash, role, created_at
             FROM users
             WHERE id = ?
             """,
@@ -158,7 +207,7 @@ def list_users(db_path: str | Path) -> list[dict[str, Any]]:
     with _connect(db_path) as conn:
         rows = conn.execute(
             """
-            SELECT id, full_name, email, phone, role, created_at
+            SELECT id, supabase_id, full_name, email, phone, role, created_at
             FROM users
             ORDER BY id DESC
             """

@@ -1,112 +1,135 @@
 # ELVARA — Smart Medicine Return and Safe Disposal Platform
 
-Phase 2 build for the **ELVARA** college mini project, built with **Python Flask**, **SQLite**, **Werkzeug** password hashing, semantic HTML, custom CSS, and lightweight vanilla JavaScript.
+Phase 5 build for the **ELVARA** college mini project, built with **Python Flask**, **Supabase PostgreSQL & Storage**, **Tesseract OCR + OpenCV + Pillow** (local OCR — no paid external APIs), temporary **SQLite** credential storage for Flask-session auth, **Werkzeug** password hashing, semantic HTML, custom CSS, and lightweight vanilla JavaScript.
 
-> **Safety Notice:** Automated OCR extraction planned for future phases is intended strictly for identifying printed packaging details (such as medicine name, strength, batch label, and expiry date). It does **not** determine whether a medicine is safe to use, consume, or redistribute.
+> **Safety Notice:** ELVARA helps coordinate responsible medicine returns. Expiry-date and medicine identification information (including OCR output) does not determine whether a medicine is safe to use.
 
 ## Project Structure
 
 ```text
-elvara/
+ELVARA/
 ├── app.py                        # Flask app factory, public & dashboard routes, CLI
-├── auth.py                       # Auth Blueprint (signup/login/logout), CSRF, RBAC guards
-├── database.py                   # Isolated SQLite repository (swappable for Firestore)
-├── requirements.txt              # Python dependencies
-├── README.md                     # Setup, admin bootstrap, and usage instructions
-├── instance/                     # Auto-created local runtime directory (do not commit)
-│   ├── elvara.db                 # SQLite database (auto-initialized)
-│   └── .secret_key               # Generated local session key when SECRET_KEY unset
+├── auth.py                       # Auth Blueprint (signup/login/logout), CSRF, RBAC, profile sync
+├── returns.py                    # Medicine return Blueprint (/returns, /returns/new, /returns/<id>)
+├── ocr.py                        # OCR scanning Blueprint (/ocr, /ocr/scan, /ocr/verify)
+├── database.py                   # Isolated SQLite auth store (temporary credentials only)
+├── supabase_config.py            # Supabase env loader & cached Python client factory
+├── supabase_service.py           # Supabase PostgreSQL user profile CRUD & validation
+├── returns_service.py            # Medicine return CRUD, validation & private Storage uploads
+├── ocr_service.py                # OpenCV preprocessing, Tesseract OCR & date/field parser
+├── sql/
+│   ├── schema.sql                # Fresh-project bootstrap schema, Storage bucket & RLS
+│   └── migrations/
+│       └── 001_step4_medicine_returns.sql  # Non-destructive Step 4 upgrade migration
+├── requirements.txt              # Pinned Python dependencies
+├── .env.example                  # Environment variable template (copy to .env)
+├── .gitignore                    # Excludes .env, instance/, keys, caches
+├── README.md                     # Setup, Tesseract OCR, Supabase & security notes
 ├── templates/
 │   ├── base.html                 # Shared layout, navbar, flash banners, footer
-│   ├── index.html                # Landing page (preserved from Phase 1)
-│   ├── dashboard.html            # Protected User Dashboard
+│   ├── index.html                # Landing page (preserved)
+│   ├── dashboard.html            # User Dashboard (metrics, recent requests, profile)
 │   ├── admin_dashboard.html      # Protected Admin Dashboard placeholder
-│   └── auth/
-│       ├── login.html            # Login page
-│       └── signup.html           # Registration page
+│   ├── auth/
+│   │   ├── login.html
+│   │   └── signup.html
+│   ├── returns/
+│   │   ├── new.html              # Medicine Return Request form (receives verified OCR prefill)
+│   │   ├── list.html             # My Requests list & status filtering
+│   │   └── detail.html           # Request details, status tracker & signed image view
+│   └── ocr/
+│       └── scan.html             # OCR packaging scanner & editable verification review
 └── static/
     ├── css/style.css             # Warm ivory, forest green, sage & muted yellow theme
-    ├── js/script.js              # Nav, journey preview, modals, password & flash UX
+    ├── js/script.js              # Nav, modals, password UX, upload preview & OCR progress
     └── images/
-        ├── elvara-mark.svg
-        ├── hero-still-life.jpg
-        └── about-pharmacy.jpg
 ```
 
-## Implemented Features (Phase 2)
+## Implemented Features (Through Step 5)
 
-- **Public Landing Page:** Preserved from Phase 1 with navbar updated for real Login, Sign Up, Dashboard, Admin (when admin), and Logout actions.
-- **User Signup (`/signup`):** Full name, email, phone, password, confirm password with server-side validation, unique email enforcement, password strength check (8+ chars, letters + numbers), and automatic `user` role assignment.
-- **User Login (`/login`) & Logout (`/logout`):** Werkzeug salted password hashing, secure session cookies (`HttpOnly`, `SameSite=Lax`, configurable `Secure`), CSRF tokens on all POST forms, and safe open-redirect checks.
-- **Role-Based Access Control:** Supports `user` and `admin` roles. Public signup never accepts or assigns `admin`.
-- **Protected User Dashboard (`/dashboard`):** Welcome banner, sidebar navigation, My Profile section, Medicine Return Requests placeholder (Phase 3), and Logout button.
-- **Protected Admin Dashboard (`/admin`):** Restricted to `admin` accounts (`403` for regular users), showing summary counts and a read-only registered accounts directory without password hashes.
-- **Swappable Persistence (`database.py`):** All SQLite operations are isolated so the storage layer can later be replaced with Firebase Firestore.
+- **Supabase PostgreSQL Integration (Step 3):** `public.users` profile sync & retrieval (passwords/hashes stay strictly in local SQLite).
+- **Medicine Return Request System (Step 4):** `/returns/new`, `/returns`, `/returns/<id>`, private `medicine-images` Storage bucket with short-lived signed URLs, owner-scoped RLS, and `Pending` / `Approved` / `Rejected` / `Collected` tracking.
+- **OCR-Based Medicine Information Extraction (Step 5):**
+  - **Scanner UI (`/ocr`):** Upload JPG, JPEG, or PNG packaging photos (strips, boxes, bottles, ≤ 5 MB) with preview, replace/remove buttons, and scanning progress indicator.
+  - **OpenCV Preprocessing (`ocr_service.py`):** EXIF orientation fix, smart upscaling/resizing, blur & lighting diagnostics, grayscale conversion, CLAHE contrast enhancement, bilateral noise reduction, Tesseract OSD tilt correction, and adaptive + Otsu thresholding.
+  - **Field Parsing:** Extracts candidate **medicine name**, **expiry date** (`EXP` / `Expiry` / `Use Before` / `Use By` / `Best Before`), **manufacturing date** (`MFG` / `MFD` / `PKD`), and **batch number** (`Batch` / `B.No` / `Lot`). Supports `MM/YYYY`, `MM/YY`, `DD/MM/YYYY`, `DD-MM-YYYY`, `MMM YYYY`, and `DD MMM YYYY`. Never confuses `MFG` with `EXP`.
+  - **Human Verification (`/ocr/verify`):** Editable review form with confidence meter and scan notes. Never auto-submits or auto-approves/rejects. Transfers verified medicine name and expiry date directly into the existing `/returns/new` form.
+  - **Security:** `@login_required` on all OCR routes, CSRF validation, strict magic-byte + Pillow decode validation, auto-deleted temporary directories, no persistent image copies, no leaked server file paths.
 
-OCR scanning, Firebase integration, medicine return processing, and IoT hardware are intentionally **not** implemented in this phase.
+Admin return management (Step 6) and ESP32/IoT hardware are intentionally **not** implemented yet.
 
-## Local Setup & Launch
+---
 
-1. Open a terminal in the project directory:
+## 1. Installing Tesseract OCR on Windows
 
-   ```powershell
-   cd C:\Users\NAVEEN\.gemini\antigravity\scratch\elvara
+`pytesseract` is a Python wrapper — it requires the **Tesseract OCR** desktop binary to be installed.
+
+1. Download the Windows installer from UB Mannheim's official Tesseract builds:
+   - https://github.com/UB-Mannheim/tesseract/wiki
+   - Pick the latest **64-bit** installer (`tesseract-ocr-w64-setup-*.exe`).
+2. Run the installer and keep the default install folder:
+   ```text
+   C:\Program Files\Tesseract-OCR\
    ```
-
-2. (Recommended) Create and activate a virtual environment:
-
+   Make sure the **English (`eng`)** language data is checked.
+3. Configure the executable path using **either** method:
+   - **Option A — `.env` file (recommended for ELVARA):**
+     ```dotenv
+     TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
+     ```
+   - **Option B — Windows System `PATH`:**
+     Add `C:\Program Files\Tesseract-OCR` to **Environment Variables → Path**, then reopen your terminal.
+4. Verify installation in PowerShell:
    ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\Activate.ps1
+   & "C:\Program Files\Tesseract-OCR\tesseract.exe" --version
    ```
+   *(If you leave `TESSERACT_CMD` blank, ELVARA automatically checks `PATH` and standard `Program Files` locations.)*
 
-3. Install dependencies:
+## 2. Supabase Setup
 
-   ```powershell
-   pip install -r requirements.txt
-   ```
+1. Create a project at [https://supabase.com](https://supabase.com) and wait until **Active / Healthy**.
+2. Open **SQL Editor → New query**:
+   - New project: run [`sql/schema.sql`](sql/schema.sql).
+   - Existing Step 3 project: run [`sql/migrations/001_step4_medicine_returns.sql`](sql/migrations/001_step4_medicine_returns.sql).
+3. Verify `public.users` and `public.medicine_returns` have **RLS enabled** and the private **`medicine-images`** Storage bucket exists (`public: false`, 5 MB limit).
 
-4. Start the Flask development server:
+> **Hybrid Auth Key Note:** Because Flask currently uses local SQLite sessions rather than Supabase Auth JWTs, set `SUPABASE_KEY` in your server-only `.env` file to a **secret / `service_role` key** (never commit it or expose it to frontend code).
 
-   ```powershell
-   python app.py
-   ```
-
-5. Open in your browser:
-   - Landing page: http://127.0.0.1:5000/
-   - Signup: http://127.0.0.1:5000/signup
-   - Login: http://127.0.0.1:5000/login
-   - User Dashboard (protected): http://127.0.0.1:5000/dashboard
-   - Admin Dashboard (admin only): http://127.0.0.1:5000/admin
-   - Health check: http://127.0.0.1:5000/health
-
-## Creating an Admin Account (No Hardcoded Passwords)
-
-### Option A — Environment Variables (checked on startup)
-
-Set these before running `python app.py`:
+## 3. Environment Configuration
 
 ```powershell
-$env:ELVARA_ADMIN_EMAIL = "admin@elvara.local"
-$env:ELVARA_ADMIN_PASSWORD = "ChangeThisStrong123"
-$env:ELVARA_ADMIN_NAME = "ELVARA Admin"
-$env:ELVARA_ADMIN_PHONE = "9999999999"
+Copy-Item .env.example .env
+```
+
+Edit `.env` (ignored by Git):
+
+```dotenv
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_KEY=your-backend-supabase-key
+SECRET_KEY=replace-with-a-random-64-char-hex-string
+TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
+FLASK_DEBUG=1
+SESSION_COOKIE_SECURE=0
+PORT=5000
+```
+
+## 4. Local Setup & Startup
+
+```powershell
+cd "c:\5th sem\Mini project\ELVARA"
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 python app.py
 ```
 
-If an account with `ELVARA_ADMIN_EMAIL` already exists, startup leaves it untouched.
-
-### Option B — Flask CLI Command
-
-```powershell
-$env:FLASK_APP = "app.py"
-flask create-admin
-```
-
-You will be prompted interactively for name, email, phone, and password (hidden input).
-
-## Production Security Notes
-
-- Always set a strong `SECRET_KEY` environment variable in production.
-- Set `SESSION_COOKIE_SECURE=1` (or `FLASK_ENV=production`) when serving over HTTPS.
-- Do not commit `instance/` (`elvara.db` and `.secret_key`).
+Open in your browser:
+- Landing page: http://127.0.0.1:5000/
+- Signup: http://127.0.0.1:5000/signup
+- Login: http://127.0.0.1:5000/login
+- User Dashboard: http://127.0.0.1:5000/dashboard
+- Scan Medicine (OCR): http://127.0.0.1:5000/ocr
+- Submit Medicine Return: http://127.0.0.1:5000/returns/new
+- My Requests: http://127.0.0.1:5000/returns
+- Admin Dashboard (admin only): http://127.0.0.1:5000/admin
+- Health check: http://127.0.0.1:5000/health

@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% block title %}Scan Medicine Packaging — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="return-section">
+  <div class="container">
+    <div class="return-page-head">
+      <div>
+        <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>Step 5 &middot; OCR Scanner</p>
+        <h1 class="return-page-title">Scan Medicine Packaging</h1>
+        <p class="return-page-sub">
+          Upload a clear photo of a medicine strip, box, or bottle to extract
+          printed details using local Tesseract OCR. You will review and verify
+          every field before continuing to the return form.
+        </p>
+      </div>
+      <div class="return-page-actions">
+        <a href="{{ url_for('returns.new_request') }}" class="btn btn--outline-sm">Skip to Return Form</a>
+        <a href="{{ url_for('dashboard') }}" class="btn btn--soft">Back to Dashboard</a>
+      </div>
+    </div>
+
+    {% if not tesseract_ready %}
+      <div class="dash-notice ocr-setup-banner" role="alert">
+        <strong>Local Tesseract OCR is not detected on this computer.</strong>
+        <span>
+          Install Tesseract OCR for Windows and set <code>TESSERACT_CMD</code> in
+          <code>.env</code> (see <code>README.md</code>). You can still enter
+          packaging details manually below and transfer them to the return form.
+        </span>
+      </div>
+    {% endif %}
+
+    <!-- Dynamic inline error / status messages (updated by JS fetch without redirect) -->
+    <div class="form-alert form-alert--error" role="alert" data-ocr-error {% if not errors %}hidden{% endif %}>
+      <strong>Please check the following:</strong>
+      <ul data-ocr-error-list>
+        {% for error in errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="ocr-prefill-banner" role="status" data-ocr-status hidden></div>
+
+    <div class="return-layout">
+      <div class="ocr-main-stack">
+        <!-- Upload & Scan Card -->
+        <div class="return-form-card">
+          <div class="return-form-card__head">
+            <div>
+              <span class="mono-label">Image Intake &middot; JPG / JPEG / PNG</span>
+              <h2>Upload Packaging Photo</h2>
+            </div>
+            <span class="category-tag">Max 5 MB</span>
+          </div>
+
+          <form
+            method="post"
+            action="{{ url_for('ocr.scan_image') }}"
+            enctype="multipart/form-data"
+            class="return-form"
+            data-ocr-form
+            novalidate
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label class="upload-zone" for="ocr_image" data-ocr-dropzone>
+              <input
+                id="ocr_image"
+                name="ocr_image"
+                type="file"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                class="upload-zone__input"
+                data-ocr-input
+              >
+
+              <div class="upload-zone__placeholder" data-ocr-placeholder>
+                <div class="upload-zone__icon" aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                    <path d="M4 8.5V6.5C4 5.4 4.9 4.5 6 4.5H8.5M15.5 4.5H18C19.1 4.5 20 5.4 20 6.5V8.5M20 15.5V17.5C20 18.6 19.1 19.5 18 19.5H15.5M8.5 19.5H6C4.9 19.5 4 18.6 4 17.5V15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <path d="M6.5 12H17.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                    <circle cx="12" cy="12" r="2.2" fill="currentColor" fill-opacity="0.18"/>
+                  </svg>
+                </div>
+                <strong>Drop a strip, box, or bottle photo here</strong>
+                <span>Click to browse &middot; JPG, JPEG, or PNG only &middot; Up to 5 MB</span>
+              </div>
+
+              <div class="upload-zone__preview" data-ocr-preview hidden>
+                <img alt="Selected medicine packaging preview" data-ocr-preview-img>
+                <div class="upload-zone__meta">
+                  <strong data-ocr-preview-name></strong>
+                  <span data-ocr-preview-size></span>
+                  <div class="ocr-preview-actions">
+                    <button type="button" class="btn btn--outline-sm" data-ocr-replace>Replace image</button>
+                    <button type="button" class="btn btn--ghost btn--sm" data-ocr-clear>Remove</button>
+                  </div>
+                </div>
+              </div>
+            </label>
+
+            <!-- Progress indicator shown while scanning -->
+            <div class="ocr-progress" data-ocr-progress hidden aria-live="polite">
+              <div class="ocr-spinner" aria-hidden="true"></div>
+              <div>
+                <strong>Scanning medicine packaging…</strong>
+                <span>Enhancing contrast, correcting orientation, and reading printed text locally.</span>
+              </div>
+            </div>
+
+            <div class="return-form__footer">
+              <button type="submit" class="btn btn--primary btn--lg" data-ocr-submit>
+                Scan Medicine
+                <svg class="btn__arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <span class="field__hint">Processed locally on the server — temporary files are deleted immediately after scanning.</span>
+            </div>
+          </form>
+        </div>
+
+        <!-- Extracted Results & Mandatory Verification Form -->
+        {% set res = result if result is not none else {} %}
+        <div
+          class="return-form-card ocr-results-card"
+          id="ocr-results"
+          data-ocr-results
+          {% if result is none %}hidden{% endif %}
+        >
+          <div class="return-form-card__head">
+            <div>
+              <span class="mono-label">Editable Review</span>
+              <h2>Extracted Information</h2>
+            </div>
+            {% if result is not none and result.confidence is not none %}
+              {% set q_slug = result.quality_label | lower %}
+              <span class="ocr-conf-badge ocr-conf-badge--{{ q_slug }}" data-ocr-conf-badge>
+                {{ result.quality_label }} Confidence &middot; {{ result.confidence | round(0) | int }}%
+              </span>
+            {% else %}
+              <span class="ocr-conf-badge ocr-conf-badge--manual" data-ocr-conf-badge>Manual Entry</span>
+            {% endif %}
+          </div>
+
+          <div
+            class="ocr-meter"
+            data-ocr-meter
+            aria-label="OCR extraction confidence"
+            {% if result is none or result.confidence is none %}hidden{% endif %}
+          >
+            <div
+              class="ocr-meter__bar"
+              data-ocr-meter-bar
+              style="width: {{ result.confidence if (result is not none and result.confidence is not none) else 0 }}%;"
+            ></div>
+          </div>
+
+          <div class="safety-callout" role="note" style="margin-bottom: 1.25rem;">
+            <span class="mono-label safety-callout__label">Verification Required</span>
+            <p><strong>{{ verify_notice }}</strong></p>
+          </div>
+
+          <div
+            class="ocr-warnings"
+            role="status"
+            data-ocr-warnings
+            {% if not (result is not none and result.warnings) %}hidden{% endif %}
+          >
+            <strong>Scan Notes:</strong>
+            <ul data-ocr-warnings-list>
+              {% if result is not none and result.warnings %}
+                {% for note in result.warnings %}
+                  <li>{{ note }}</li>
+                {% endfor %}
+              {% endif %}
+            </ul>
+          </div>
+
+          <form method="post" action="{{ url_for('ocr.verify_and_continue') }}" class="return-form" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="field">
+              <label for="ocr_medicine_name" class="field__label">Extracted Medicine Name</label>
+              <input
+                id="ocr_medicine_name"
+                name="medicine_name"
+                type="text"
+                class="field__input"
+                value="{{ res.get('medicine_name', '') }}"
+                placeholder="Enter medicine name if blank or incorrect"
+                maxlength="150"
+                data-ocr-field-name
+              >
+              <p class="field__hint">Double-check brand name and strength against the physical strip or box.</p>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="ocr_expiry_date" class="field__label">Expiry Date (EXP / Use Before)</label>
+                <input
+                  id="ocr_expiry_date"
+                  name="expiry_date"
+                  type="date"
+                  class="field__input mono-num"
+                  value="{{ res.get('expiry_date', '') }}"
+                  data-ocr-field-expiry
+                >
+                <p class="field__hint" data-ocr-expiry-hint>
+                  {% if res.get('expiry_date_display') %}
+                    Detected label: <strong class="mono-num">{{ res.get('expiry_date_display') }}</strong>
+                  {% else %}
+                    Left blank if not confidently found — enter manually.
+                  {% endif %}
+                </p>
+              </div>
+
+              <div class="field">
+                <label for="ocr_mfg_date" class="field__label">Manufacturing Date (MFG)</label>
+                <input
+                  id="ocr_mfg_date"
+                  name="mfg_date"
+                  type="date"
+                  class="field__input mono-num"
+                  value="{{ res.get('mfg_date', '') }}"
+                  data-ocr-field-mfg
+                >
+                <p class="field__hint" data-ocr-mfg-hint>
+                  {% if res.get('mfg_date_display') %}
+                    Detected MFG: <strong class="mono-num">{{ res.get('mfg_date_display') }}</strong>
+                  {% else %}
+                    Optional — kept strictly separate from Expiry Date.
+                  {% endif %}
+                </p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="ocr_batch_number" class="field__label">Batch Number (Batch / B.No)</label>
+              <input
+                id="ocr_batch_number"
+                name="batch_number"
+                type="text"
+                class="field__input mono-num"
+                value="{{ res.get('batch_number', '') }}"
+                placeholder="e.g., B2409A"
+                maxlength="40"
+                data-ocr-field-batch
+              >
+              <p class="field__hint">Optional reference printed near the expiry label.</p>
+            </div>
+
+            <details
+              class="ocr-raw-details"
+              data-ocr-raw-wrap
+              {% if not res.get('raw_text') %}hidden{% endif %}
+            >
+              <summary data-ocr-raw-summary>
+                {% if res.get('raw_text') %}
+                  View raw OCR text ({{ res.get('raw_text').splitlines() | length }} lines)
+                {% else %}
+                  View raw OCR text
+                {% endif %}
+              </summary>
+              <pre class="ocr-raw-pre" data-ocr-raw-pre>{{ res.get('raw_text', '') }}</pre>
+            </details>
+
+            <div class="return-form__footer">
+              <button type="submit" class="btn btn--primary btn--lg">
+                Continue to Return Form
+                <svg class="btn__arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M3.5 8H12.5M9 4.5L12.5 8L9 11.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--outline-sm">Scan Another Image</a>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Guidance Sidebar -->
+      <aside class="return-aside">
+        <div class="aside-card aside-card--forest">
+          <span class="mono-label mono-label--yellow">Best Photo Results</span>
+          <h3>Tips for clearer scans</h3>
+          <ul class="lifecycle-list ocr-tips">
+            <li>
+              <span class="status-dot status-dot--approved" aria-hidden="true"></span>
+              <div>
+                <strong>Even, bright lighting</strong>
+                <p>Avoid harsh flash glare across shiny blister foil strips.</p>
+              </div>
+            </li>
+            <li>
+              <span class="status-dot status-dot--approved" aria-hidden="true"></span>
+              <div>
+                <strong>Keep text flat &amp; sharp</strong>
+                <p>Place the carton or foil flat and hold your camera steady.</p>
+              </div>
+            </li>
+            <li>
+              <span class="status-dot status-dot--pending" aria-hidden="true"></span>
+              <div>
+                <strong>Frame the EXP label clearly</strong>
+                <p>Include the full printed words (EXP, MFG, B.No) next to dates.</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="aside-card">
+          <span class="mono-label">Human-in-the-Loop</span>
+          <p class="ocr-side-note">
+            Scanning never submits a return request automatically and never
+            approves or rejects a medicine. You can edit every field here and
+            again inside the Medicine Return Form.
+          </p>
+        </div>
+
+        <div class="safety-callout" role="note">
+          <span class="mono-label safety-callout__label">Safety Notice</span>
+          <p>{{ verify_notice }}</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}
