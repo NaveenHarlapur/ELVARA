@@ -1,135 +1,217 @@
-# ELVARA — Smart Medicine Return and Safe Disposal Platform
+# ELVARA — Smart Medicine Return & Safe Disposal Platform
 
-Phase 5 build for the **ELVARA** college mini project, built with **Python Flask**, **Supabase PostgreSQL & Storage**, **Tesseract OCR + OpenCV + Pillow** (local OCR — no paid external APIs), temporary **SQLite** credential storage for Flask-session auth, **Werkzeug** password hashing, semantic HTML, custom CSS, and lightweight vanilla JavaScript.
+ELVARA is a web-based platform designed to facilitate the responsible return and safe disposal of unused, expired, or unwanted medicines. It provides a streamlined process for medicine return requests, medicine information extraction through OCR, and request tracking.
 
-> **Safety Notice:** ELVARA helps coordinate responsible medicine returns. Expiry-date and medicine identification information (including OCR output) does not determine whether a medicine is safe to use.
+The platform combines image-based medicine information scanning with a secure return management system to support more organized medicine disposal.
+
+> **Safety Notice:** ELVARA helps coordinate responsible medicine returns. Medicine identification and expiry-date information, including OCR-generated results, must be verified by a human and does not determine whether a medicine is safe to use.
+
+## Features
+
+### Medicine Return Management
+- Submit medicine return requests with relevant details.
+- Upload medicine packaging images.
+- Track return request status: Pending, Approved, Rejected, or Collected.
+- View request history and detailed information.
+- Securely access uploaded images through short-lived signed URLs.
+
+### OCR-Based Medicine Information Extraction
+- Scan medicine packaging using uploaded images.
+- Extract candidate medicine names, expiry dates, manufacturing dates, and batch numbers.
+- Image preprocessing using OpenCV to improve OCR readability.
+- Confidence indicators and scan diagnostics.
+- Editable OCR results with human verification.
+- Transfer verified medicine information into the return request form.
+- No paid external OCR APIs required.
+
+### User Authentication & Security
+- User registration and login.
+- Werkzeug password hashing.
+- Session-based authentication.
+- Role-based access control for student and admin users.
+- CSRF protection.
+- User-scoped medicine return requests.
+- Private Supabase Storage with signed URLs.
+- Server-side environment variable configuration.
+
+### Admin Management
+- Admin dashboard for managing medicine return requests.
+- Review, approve, or reject requests.
+- Manage medicine collection status.
+- Search and filter return requests.
+- Monitor request statistics and analytics.
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Backend | Python, Flask |
+| Database | Supabase PostgreSQL |
+| Storage | Supabase Storage |
+| Authentication | Flask Sessions, SQLite, Werkzeug |
+| OCR | Tesseract OCR, pytesseract |
+| Image Processing | OpenCV, Pillow |
+| Frontend | HTML5, CSS3, Vanilla JavaScript |
+| Security | CSRF Protection, RBAC, RLS, Signed URLs |
+| Configuration | Environment Variables |
 
 ## Project Structure
 
 ```text
 ELVARA/
-├── app.py                        # Flask app factory, public & dashboard routes, CLI
-├── auth.py                       # Auth Blueprint (signup/login/logout), CSRF, RBAC, profile sync
-├── returns.py                    # Medicine return Blueprint (/returns, /returns/new, /returns/<id>)
-├── ocr.py                        # OCR scanning Blueprint (/ocr, /ocr/scan, /ocr/verify)
-├── database.py                   # Isolated SQLite auth store (temporary credentials only)
-├── supabase_config.py            # Supabase env loader & cached Python client factory
-├── supabase_service.py           # Supabase PostgreSQL user profile CRUD & validation
-├── returns_service.py            # Medicine return CRUD, validation & private Storage uploads
-├── ocr_service.py                # OpenCV preprocessing, Tesseract OCR & date/field parser
+├── app.py
+├── auth.py
+├── returns.py
+├── ocr.py
+├── admin.py
+├── database.py
+├── supabase_config.py
+├── supabase_service.py
+├── returns_service.py
+├── ocr_service.py
+├── admin_service.py
 ├── sql/
-│   ├── schema.sql                # Fresh-project bootstrap schema, Storage bucket & RLS
+│   ├── schema.sql
 │   └── migrations/
-│       └── 001_step4_medicine_returns.sql  # Non-destructive Step 4 upgrade migration
-├── requirements.txt              # Pinned Python dependencies
-├── .env.example                  # Environment variable template (copy to .env)
-├── .gitignore                    # Excludes .env, instance/, keys, caches
-├── README.md                     # Setup, Tesseract OCR, Supabase & security notes
 ├── templates/
-│   ├── base.html                 # Shared layout, navbar, flash banners, footer
-│   ├── index.html                # Landing page (preserved)
-│   ├── dashboard.html            # User Dashboard (metrics, recent requests, profile)
-│   ├── admin_dashboard.html      # Protected Admin Dashboard placeholder
 │   ├── auth/
-│   │   ├── login.html
-│   │   └── signup.html
 │   ├── returns/
-│   │   ├── new.html              # Medicine Return Request form (receives verified OCR prefill)
-│   │   ├── list.html             # My Requests list & status filtering
-│   │   └── detail.html           # Request details, status tracker & signed image view
-│   └── ocr/
-│       └── scan.html             # OCR packaging scanner & editable verification review
-└── static/
-    ├── css/style.css             # Warm ivory, forest green, sage & muted yellow theme
-    ├── js/script.js              # Nav, modals, password UX, upload preview & OCR progress
-    └── images/
+│   ├── ocr/
+│   └── admin/
+├── static/
+│   ├── css/
+│   ├── js/
+│   └── images/
+├── requirements.txt
+├── .env.example
+├── .gitignore
+└── README.md
 ```
 
-## Implemented Features (Through Step 5)
+## Prerequisites
 
-- **Supabase PostgreSQL Integration (Step 3):** `public.users` profile sync & retrieval (passwords/hashes stay strictly in local SQLite).
-- **Medicine Return Request System (Step 4):** `/returns/new`, `/returns`, `/returns/<id>`, private `medicine-images` Storage bucket with short-lived signed URLs, owner-scoped RLS, and `Pending` / `Approved` / `Rejected` / `Collected` tracking.
-- **OCR-Based Medicine Information Extraction (Step 5):**
-  - **Scanner UI (`/ocr`):** Upload JPG, JPEG, or PNG packaging photos (strips, boxes, bottles, ≤ 5 MB) with preview, replace/remove buttons, and scanning progress indicator.
-  - **OpenCV Preprocessing (`ocr_service.py`):** EXIF orientation fix, smart upscaling/resizing, blur & lighting diagnostics, grayscale conversion, CLAHE contrast enhancement, bilateral noise reduction, Tesseract OSD tilt correction, and adaptive + Otsu thresholding.
-  - **Field Parsing:** Extracts candidate **medicine name**, **expiry date** (`EXP` / `Expiry` / `Use Before` / `Use By` / `Best Before`), **manufacturing date** (`MFG` / `MFD` / `PKD`), and **batch number** (`Batch` / `B.No` / `Lot`). Supports `MM/YYYY`, `MM/YY`, `DD/MM/YYYY`, `DD-MM-YYYY`, `MMM YYYY`, and `DD MMM YYYY`. Never confuses `MFG` with `EXP`.
-  - **Human Verification (`/ocr/verify`):** Editable review form with confidence meter and scan notes. Never auto-submits or auto-approves/rejects. Transfers verified medicine name and expiry date directly into the existing `/returns/new` form.
-  - **Security:** `@login_required` on all OCR routes, CSRF validation, strict magic-byte + Pillow decode validation, auto-deleted temporary directories, no persistent image copies, no leaked server file paths.
+Ensure the following are installed:
 
-Admin return management (Step 6) and ESP32/IoT hardware are intentionally **not** implemented yet.
+- Python 3.10 or later
+- Git
+- Tesseract OCR
+- A Supabase project
 
----
+## Installation & Setup
 
-## 1. Installing Tesseract OCR on Windows
+### 1. Clone the Repository
 
-`pytesseract` is a Python wrapper — it requires the **Tesseract OCR** desktop binary to be installed.
+```bash
+git clone https://github.com/NaveenHarlapur/ELVARA.git
+cd ELVARA
+```
 
-1. Download the Windows installer from UB Mannheim's official Tesseract builds:
-   - https://github.com/UB-Mannheim/tesseract/wiki
-   - Pick the latest **64-bit** installer (`tesseract-ocr-w64-setup-*.exe`).
-2. Run the installer and keep the default install folder:
-   ```text
-   C:\Program Files\Tesseract-OCR\
-   ```
-   Make sure the **English (`eng`)** language data is checked.
-3. Configure the executable path using **either** method:
-   - **Option A — `.env` file (recommended for ELVARA):**
-     ```dotenv
-     TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
-     ```
-   - **Option B — Windows System `PATH`:**
-     Add `C:\Program Files\Tesseract-OCR` to **Environment Variables → Path**, then reopen your terminal.
-4. Verify installation in PowerShell:
-   ```powershell
-   & "C:\Program Files\Tesseract-OCR\tesseract.exe" --version
-   ```
-   *(If you leave `TESSERACT_CMD` blank, ELVARA automatically checks `PATH` and standard `Program Files` locations.)*
+### 2. Create a Virtual Environment
 
-## 2. Supabase Setup
+Windows PowerShell:
 
-1. Create a project at [https://supabase.com](https://supabase.com) and wait until **Active / Healthy**.
-2. Open **SQL Editor → New query**:
-   - New project: run [`sql/schema.sql`](sql/schema.sql).
-   - Existing Step 3 project: run [`sql/migrations/001_step4_medicine_returns.sql`](sql/migrations/001_step4_medicine_returns.sql).
-3. Verify `public.users` and `public.medicine_returns` have **RLS enabled** and the private **`medicine-images`** Storage bucket exists (`public: false`, 5 MB limit).
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
 
-> **Hybrid Auth Key Note:** Because Flask currently uses local SQLite sessions rather than Supabase Auth JWTs, set `SUPABASE_KEY` in your server-only `.env` file to a **secret / `service_role` key** (never commit it or expose it to frontend code).
+### 3. Install Dependencies
 
-## 3. Environment Configuration
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Install Tesseract OCR
+
+Download and install Tesseract OCR for Windows:
+
+https://github.com/UB-Mannheim/tesseract/wiki
+
+Verify the installation:
+
+```powershell
+tesseract --version
+```
+
+If Tesseract is not available in the system PATH, configure its executable path in the environment file.
+
+### 5. Configure Environment Variables
+
+Create a local `.env` file from the provided template:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env` (ignored by Git):
+Configure the required environment variables:
 
-```dotenv
-SUPABASE_URL=https://your-project-ref.supabase.co
-SUPABASE_KEY=your-backend-supabase-key
-SECRET_KEY=replace-with-a-random-64-char-hex-string
+```env
+SUPABASE_URL=your-supabase-project-url
+SUPABASE_KEY=your-server-side-supabase-key
+SECRET_KEY=your-secure-random-secret
 TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
 FLASK_DEBUG=1
 SESSION_COOKIE_SECURE=0
 PORT=5000
 ```
 
-## 4. Local Setup & Startup
+**Important:** Never commit the `.env` file or expose Supabase secret keys in frontend code or public repositories.
 
-```powershell
-cd "c:\5th sem\Mini project\ELVARA"
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+### 6. Configure Supabase
+
+1. Create a Supabase project.
+2. Open the Supabase SQL Editor.
+3. Execute the database schema from `sql/schema.sql` for a fresh setup.
+4. Apply the required migrations for an existing database.
+5. Ensure Row Level Security (RLS) is enabled.
+6. Configure the private `medicine-images` Storage bucket.
+
+The application uses Supabase PostgreSQL for user profiles and medicine return records, and Supabase Storage for medicine packaging images.
+
+### 7. Run the Application
+
+```bash
 python app.py
 ```
 
-Open in your browser:
-- Landing page: http://127.0.0.1:5000/
-- Signup: http://127.0.0.1:5000/signup
-- Login: http://127.0.0.1:5000/login
-- User Dashboard: http://127.0.0.1:5000/dashboard
-- Scan Medicine (OCR): http://127.0.0.1:5000/ocr
-- Submit Medicine Return: http://127.0.0.1:5000/returns/new
-- My Requests: http://127.0.0.1:5000/returns
-- Admin Dashboard (admin only): http://127.0.0.1:5000/admin
-- Health check: http://127.0.0.1:5000/health
+Open the application in your browser:
+
+http://127.0.0.1:5000/
+
+## Application Routes
+
+| Route | Description |
+|---|---|
+| `/` | Landing page |
+| `/signup` | User registration |
+| `/login` | User login |
+| `/dashboard` | User dashboard |
+| `/ocr` | Medicine packaging scanner |
+| `/returns/new` | Submit a medicine return request |
+| `/returns` | View medicine return requests |
+| `/admin` | Admin dashboard |
+| `/health` | Application health check |
+
+## Security & Data Handling
+
+- Passwords are hashed using Werkzeug.
+- Authentication credentials are stored in a local SQLite database.
+- User profile and medicine return data are managed through Supabase PostgreSQL.
+- Uploaded medicine images are stored in a private Supabase Storage bucket.
+- Signed URLs provide temporary access to uploaded images.
+- OCR processing uses local Tesseract OCR.
+- Temporary OCR files are automatically cleaned up.
+- Sensitive configuration values are managed through environment variables.
+
+## Future Enhancements
+
+- ELVACORE smart medicine collection bin integration.
+- ESP32-based IoT monitoring.
+- Ultrasonic sensor-based bin capacity monitoring.
+- Load cell-based weight measurement.
+- Automated collection capacity alerts.
+- Enhanced analytics and collection monitoring.
+
+## License
+
+No open-source license has been specified yet.
