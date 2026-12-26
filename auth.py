@@ -245,8 +245,9 @@ def validate_signup_form(form: dict[str, str]) -> list[str]:
 @auth_bp.route("/signup", methods=["GET", "POST"])
 def signup() -> Any:
     """Display and process the user registration form."""
-    if load_current_user() is not None:
-        return redirect(url_for("dashboard"))
+    current = load_current_user()
+    if current is not None:
+        return redirect(url_for("admin_dashboard" if current.get("role") == "admin" else "dashboard"))
 
     form_data = {"full_name": "", "email": "", "phone": ""}
     errors: list[str] = []

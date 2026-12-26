@@ -1,0 +1,258 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Review: {{ item.medicine_name }} — ELVARA Admin{% endblock %}
+{% block admin_topbar_title %}Review Return Request{% endblock %}
+
+{% block admin_topbar_actions %}
+  <a href="{{ url_for('admin.requests_list') }}" class="btn btn--outline-sm">&larr; Back to Requests</a>
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-stack">
+  <!-- Request Header -->
+  <div class="admin-detail-head">
+    <div>
+      <p class="eyebrow">
+        <span class="eyebrow__rule" aria-hidden="true"></span>
+        Docket &middot; {{ item.id[:8] | upper }}
+      </p>
+      <h1 class="return-page-title">{{ item.medicine_name }}</h1>
+      <p class="return-page-sub">
+        Submitted by <strong>{{ item.submitted_by }}</strong> ({{ item.submitted_email }})
+        on <span class="mono-num">{{ item.created_at_display }}</span>
+      </p>
+    </div>
+    <span class="status-pill status-pill--lg status-pill--{{ item.status | lower }}">
+      {{ item.status }}
+    </span>
+  </div>
+
+  <!-- Rejection Reason Banner -->
+  {% if item.status == 'Rejected' and item.rejection_reason %}
+    <div class="tracker-rejected" role="status">
+      <span class="status-pill status-pill--rejected">Rejected</span>
+      <div>
+        <strong>Rejection Reason:</strong> {{ item.rejection_reason }}
+        {% if item.reviewed_at_display and item.reviewed_at_display != '—' %}
+          <div class="cell-muted mono-num">Reviewed: {{ item.reviewed_at_display }}</div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="detail-grid">
+    <!-- Left: Medicine & Student Details -->
+    <div class="admin-stack">
+      <section class="dash-panel" aria-labelledby="med-details-heading">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Submission Details</p>
+            <h2 class="dash-panel__title" id="med-details-heading">Medicine Information</h2>
+          </div>
+          <span class="category-tag">{{ item.category }}</span>
+        </div>
+
+        <dl class="profile-grid">
+          <div class="profile-field">
+            <dt>Medicine Name</dt>
+            <dd>{{ item.medicine_name }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Category</dt>
+            <dd>{{ item.category }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Quantity</dt>
+            <dd class="mono-num">{{ item.quantity }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Expiry Date</dt>
+            <dd class="mono-num">{{ item.expiry_date_display }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Submitted</dt>
+            <dd class="mono-num">{{ item.created_at_display }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Last Updated</dt>
+            <dd class="mono-num">{{ item.updated_at_display }}</dd>
+          </div>
+        </dl>
+
+        <div class="detail-notes">
+          <span class="mono-label">Student Notes &amp; Verified OCR Metadata</span>
+          <p>
+            {% if item.description %}
+              {{ item.description }}
+            {% else %}
+              <span class="cell-muted">No additional notes or OCR metadata attached.</span>
+            {% endif %}
+          </p>
+        </div>
+
+        <div class="detail-ref">
+          <span class="mono-label">Request ID</span>
+          <code class="mono-num">{{ item.id }}</code>
+        </div>
+      </section>
+
+      <!-- Student Account Details -->
+      <section class="dash-panel" aria-labelledby="student-info-heading">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Origin Account</p>
+            <h2 class="dash-panel__title" id="student-info-heading">Student Details</h2>
+          </div>
+        </div>
+        <dl class="profile-grid">
+          <div class="profile-field">
+            <dt>Full Name</dt>
+            <dd>{{ item.submitted_by }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Email</dt>
+            <dd>{{ item.submitted_email }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Phone</dt>
+            <dd class="mono-num">{{ item.submitted_phone }}</dd>
+          </div>
+          <div class="profile-field">
+            <dt>Audit Timestamps</dt>
+            <dd class="cell-muted mono-num">
+              Reviewed: {{ item.reviewed_at_display }}<br>
+              Collected: {{ item.collected_at_display }}
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <!-- Right: Packaging Photo & Admin Management Actions -->
+    <div class="admin-stack">
+      <section class="dash-panel" aria-labelledby="admin-image-heading">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Private Storage</p>
+            <h2 class="dash-panel__title" id="admin-image-heading">Packaging Image</h2>
+          </div>
+          <span class="impact-badge">Signed URL</span>
+        </div>
+
+        {% if item.signed_image_url %}
+          <figure class="detail-image-frame">
+            <img
+              src="{{ item.signed_image_url }}"
+              alt="Packaging photo for {{ item.medicine_name }}"
+            >
+            <figcaption>
+              Temporary signed URL generated server-side for administrator inspection.
+            </figcaption>
+          </figure>
+        {% elif item.image_url %}
+          <div class="empty-state">
+            <h3>Packaging image unavailable</h3>
+            <p>
+              An image path is recorded, but a temporary access URL could not be generated right now.
+            </p>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <h3>No packaging photo uploaded</h3>
+            <p>This submission did not include an optional packaging image.</p>
+          </div>
+        {% endif %}
+      </section>
+
+      <!-- Admin Decision Controls -->
+      <section class="dash-panel admin-actions-panel" aria-labelledby="admin-decision-heading">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Role-Protected Management</p>
+            <h2 class="dash-panel__title" id="admin-decision-heading">Review Actions</h2>
+          </div>
+          <span class="status-pill status-pill--{{ item.status | lower }}">{{ item.status }}</span>
+        </div>
+
+        {% if item.status == 'Pending' %}
+          <div class="admin-action-block">
+            <p class="cell-muted">Approve this submission to queue it for authorized collection.</p>
+            <form method="post" action="{{ url_for('admin.approve_request', return_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn--primary btn--full">
+                Approve Request
+              </button>
+            </form>
+          </div>
+
+          <div class="admin-action-divider"></div>
+
+          <form method="post" action="{{ url_for('admin.reject_request', return_id=item.id) }}" class="admin-action-block">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+              <label for="rejection_reason" class="field__label">Reject Request (Reason Required)</label>
+              <textarea
+                id="rejection_reason"
+                name="rejection_reason"
+                rows="3"
+                minlength="3"
+                maxlength="500"
+                class="field__input field__textarea"
+                placeholder="Explain why this return request is rejected (e.g., unreadable label, incomplete quantity)…"
+                required
+              ></textarea>
+            </div>
+            <button type="submit" class="btn btn--danger btn--full">
+              Reject Request
+            </button>
+          </form>
+
+        {% elif item.status == 'Approved' %}
+          <div class="admin-action-block">
+            <p class="cell-muted">Confirm once this medicine has been collected for safe disposal.</p>
+            <form method="post" action="{{ url_for('admin.collect_request', return_id=item.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn--primary btn--full">
+                Mark as Collected
+              </button>
+            </form>
+          </div>
+
+          <div class="admin-action-divider"></div>
+
+          <form method="post" action="{{ url_for('admin.reject_request', return_id=item.id) }}" class="admin-action-block">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+              <label for="rejection_reason" class="field__label">Reject After Inspection (Reason Required)</label>
+              <textarea
+                id="rejection_reason"
+                name="rejection_reason"
+                rows="3"
+                minlength="3"
+                maxlength="500"
+                class="field__input field__textarea"
+                placeholder="State why this approved request could not be collected…"
+                required
+              ></textarea>
+            </div>
+            <button type="submit" class="btn btn--danger btn--full">
+              Reject Request
+            </button>
+          </form>
+
+        {% elif item.status == 'Collected' %}
+          <div class="empty-state">
+            <h3>Collection Complete</h3>
+            <p>This medicine return has been marked <strong>Collected</strong> for authorized disposal. No further actions are required.</p>
+          </div>
+
+        {% else %}
+          <div class="empty-state">
+            <h3>Request Rejected</h3>
+            <p>This return request is closed with status <strong>Rejected</strong>. The student can view your rejection reason in their request details.</p>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

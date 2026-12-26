@@ -1,0 +1,120 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Analytics — ELVARA Admin{% endblock %}
+{% block admin_topbar_title %}Platform Analytics{% endblock %}
+
+{% block admin_content %}
+<div class="admin-stack">
+  {% if error %}
+    <div class="form-alert form-alert--error" role="alert">
+      <strong>Unable to load analytics</strong>
+      <p>{{ error }}</p>
+    </div>
+  {% elif analytics %}
+    <div class="admin-kpi-grid">
+      <article class="stat-tile admin-kpi-card">
+        <span class="mono-label">Total Requests</span>
+        <strong class="stat-tile__value mono-num">{{ analytics.stats.total }}</strong>
+        <span class="admin-kpi-sub">{{ analytics.total_units }} total units</span>
+      </article>
+      <article class="stat-tile stat-tile--approved admin-kpi-card">
+        <span class="mono-label">Approval Rate</span>
+        <strong class="stat-tile__value mono-num">{{ analytics.approval_rate }}%</strong>
+        <span class="admin-kpi-sub">Of reviewed requests</span>
+      </article>
+      <article class="stat-tile stat-tile--collected admin-kpi-card">
+        <span class="mono-label">Collection Rate</span>
+        <strong class="stat-tile__value mono-num">{{ analytics.collection_rate }}%</strong>
+        <span class="admin-kpi-sub">{{ analytics.collected_units }} units disposed</span>
+      </article>
+      <article class="stat-tile stat-tile--pending admin-kpi-card">
+        <span class="mono-label">Pending Queue</span>
+        <strong class="stat-tile__value mono-num">{{ analytics.stats.pending }}</strong>
+        <span class="admin-kpi-sub">Awaiting decision</span>
+      </article>
+      <article class="stat-tile admin-kpi-card">
+        <span class="mono-label">Student Accounts</span>
+        <strong class="stat-tile__value mono-num">{{ analytics.total_students }}</strong>
+        <span class="admin-kpi-sub">Registered users</span>
+      </article>
+    </div>
+
+    <div class="detail-grid">
+      <!-- Status Breakdown -->
+      <section class="dash-panel">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Live Distribution</p>
+            <h2 class="dash-panel__title">Requests by Status</h2>
+          </div>
+        </div>
+        <div class="analytics-bars">
+          {% for row in analytics.status_breakdown %}
+            <div class="analytics-row">
+              <div class="analytics-row__head">
+                <span class="status-pill status-pill--{{ row.name | lower }}">{{ row.name }}</span>
+                <span class="mono-num"><strong>{{ row.count }}</strong> ({{ row.pct }}%)</span>
+              </div>
+              <div class="analytics-track">
+                <div class="analytics-fill analytics-fill--{{ row.name | lower }}" style="width: {{ row.pct }}%;"></div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Category Breakdown -->
+      <section class="dash-panel">
+        <div class="dash-panel__head">
+          <div>
+            <p class="mono-label">Medicine Types</p>
+            <h2 class="dash-panel__title">Requests by Category</h2>
+          </div>
+        </div>
+        <div class="analytics-bars">
+          {% for cat in analytics.categories %}
+            <div class="analytics-row">
+              <div class="analytics-row__head">
+                <span class="cell-strong">{{ cat.name }}</span>
+                <span class="mono-num"><strong>{{ cat.count }}</strong> req &middot; {{ cat.units }} units ({{ cat.pct }}%)</span>
+              </div>
+              <div class="analytics-track">
+                <div class="analytics-fill" style="width: {{ cat.pct }}%;"></div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+
+    <!-- Monthly Submissions -->
+    <section class="dash-panel">
+      <div class="dash-panel__head">
+        <div>
+          <p class="mono-label">Submission Trend</p>
+          <h2 class="dash-panel__title">Requests by Month</h2>
+        </div>
+      </div>
+
+      {% if analytics.monthly %}
+        {% set max_count = (analytics.monthly | map(attribute='count') | max) or 1 %}
+        <div class="analytics-monthly">
+          {% for m in analytics.monthly %}
+            <div class="monthly-bar-col">
+              <span class="mono-num cell-strong">{{ m.count }}</span>
+              <div class="monthly-bar-track">
+                <div class="monthly-bar-fill" style="height: {{ ((m.count / max_count) * 100) | round(0) | int }}%;"></div>
+              </div>
+              <span class="mono-num cell-muted">{{ m.month }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">
+          <h3>No monthly data yet.</h3>
+          <p>Monthly submission trends will appear once students submit medicine return requests.</p>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -650,15 +650,48 @@
 })();
 
 /* ==========================================================================
-   Step 6 — Phase 1: Admin Dashboard Live Overview Refresh
+   Step 6: Admin Mobile Sidebar Drawer & Live Overview Refresh
    ========================================================================== */
 (function () {
   "use strict";
 
+  const sidebar = document.getElementById("admin-sidebar");
+  const openBtn = document.querySelector("[data-admin-nav-open]");
+  const closeBtn = document.querySelector("[data-admin-nav-close]");
+  const backdrop = document.querySelector("[data-admin-backdrop]");
+
+  if (sidebar && openBtn) {
+    function setSidebarOpen(open) {
+      sidebar.classList.toggle("is-open", open);
+      openBtn.setAttribute("aria-expanded", String(open));
+      if (backdrop) backdrop.hidden = !open;
+    }
+
+    openBtn.addEventListener("click", function () {
+      setSidebarOpen(!sidebar.classList.contains("is-open"));
+    });
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        setSidebarOpen(false);
+      });
+    }
+    if (backdrop) {
+      backdrop.addEventListener("click", function () {
+        setSidebarOpen(false);
+      });
+    }
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && sidebar.classList.contains("is-open")) {
+        setSidebarOpen(false);
+      }
+    });
+  }
+
   const root = document.querySelector("[data-admin-dashboard]");
   if (!root) return;
 
-  const refreshBtn = root.querySelector("[data-admin-refresh]");
+  // Refresh button lives in the top header bar (outside [data-admin-dashboard])
+  const refreshBtn = document.querySelector("[data-admin-refresh]");
   const retryBtn = root.querySelector("[data-admin-retry]");
   const loadingBox = root.querySelector("[data-admin-loading]");
   const errorBox = root.querySelector("[data-admin-error]");
@@ -764,7 +797,14 @@
           pill.textContent = status;
           tdStatus.appendChild(pill);
 
-          tr.append(tdMed, tdCat, tdQty, tdExp, tdBy, tdSub, tdStatus);
+          const tdAction = document.createElement("td");
+          const link = document.createElement("a");
+          link.className = "table-link";
+          link.href = "/admin/requests/" + encodeURIComponent(item.id || "");
+          link.textContent = "Review →";
+          tdAction.appendChild(link);
+
+          tr.append(tdMed, tdCat, tdQty, tdExp, tdBy, tdSub, tdStatus, tdAction);
           tbody.appendChild(tr);
         });
         emptyWrap.hidden = true;

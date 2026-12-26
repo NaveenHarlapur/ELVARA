@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='6.0') }}">
   {% block head_extra %}{% endblock %}
 </head>
 <body>
@@ -24,7 +24,7 @@
     <div class="container top-banner__inner">
       <p class="top-banner__text">
         <span class="top-banner__dot" aria-hidden="true"></span>
-        <span><strong>Phase 5 Active</strong> &middot; Local OCR Scanning &amp; Return Tracking</span>
+        <span><strong>Step 6 Active</strong> &middot; Role-Separated Dashboards, OCR &amp; Safe Return Tracking</span>
       </p>
       <a href="{{ url_for('home') }}#safety-notice" class="top-banner__link">Read OCR Safety Notice</a>
     </div>
@@ -59,11 +59,12 @@
 
       <div class="site-header__actions">
         {% if current_user %}
-          <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--outline-sm">Scan</a>
-          <a href="{{ url_for('returns.my_requests') }}" class="btn btn--outline-sm">My Requests</a>
-          <a href="{{ url_for('dashboard') }}" class="btn btn--outline-sm">Dashboard</a>
           {% if current_user.role == 'admin' %}
-            <a href="{{ url_for('admin_dashboard') }}" class="btn btn--outline-sm btn--admin-link">Admin</a>
+            <a href="{{ url_for('admin.overview') }}" class="btn btn--outline-sm btn--admin-link">Admin Console</a>
+          {% else %}
+            <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--outline-sm">Scan</a>
+            <a href="{{ url_for('returns.my_requests') }}" class="btn btn--outline-sm">My Requests</a>
+            <a href="{{ url_for('dashboard') }}" class="btn btn--outline-sm">Dashboard</a>
           {% endif %}
           <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -98,12 +99,13 @@
         <a href="{{ url_for('home') }}#safety-notice" class="mobile-menu__link" data-mobile-link>Safety Notice</a>
         <div class="mobile-menu__footer">
           {% if current_user %}
-            <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--primary btn--full" data-mobile-link>Scan Medicine (OCR)</a>
-            <a href="{{ url_for('returns.new_request') }}" class="btn btn--soft btn--full" data-mobile-link>Submit Medicine Return</a>
-            <a href="{{ url_for('returns.my_requests') }}" class="btn btn--soft btn--full" data-mobile-link>My Requests</a>
-            <a href="{{ url_for('dashboard') }}" class="btn btn--soft btn--full" data-mobile-link>Dashboard</a>
             {% if current_user.role == 'admin' %}
-              <a href="{{ url_for('admin_dashboard') }}" class="btn btn--soft btn--full" data-mobile-link>Admin Console</a>
+              <a href="{{ url_for('admin.overview') }}" class="btn btn--primary btn--full" data-mobile-link>Admin Console</a>
+            {% else %}
+              <a href="{{ url_for('ocr.scan_page') }}" class="btn btn--primary btn--full" data-mobile-link>Scan Medicine (OCR)</a>
+              <a href="{{ url_for('returns.new_request') }}" class="btn btn--soft btn--full" data-mobile-link>Submit Medicine Return</a>
+              <a href="{{ url_for('returns.my_requests') }}" class="btn btn--soft btn--full" data-mobile-link>My Requests</a>
+              <a href="{{ url_for('dashboard') }}" class="btn btn--soft btn--full" data-mobile-link>Dashboard</a>
             {% endif %}
             <form method="post" action="{{ url_for('auth.logout') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -262,8 +264,12 @@
         </div>
         <div class="modal__actions">
           {% if current_user %}
-            <a href="{{ url_for('returns.new_request') }}" class="btn btn--primary">Submit Medicine Return</a>
-            <a href="{{ url_for('returns.my_requests') }}" class="btn btn--soft">My Requests</a>
+            {% if current_user.role == 'admin' %}
+              <a href="{{ url_for('admin.overview') }}" class="btn btn--primary">Open Admin Console</a>
+            {% else %}
+              <a href="{{ url_for('returns.new_request') }}" class="btn btn--primary">Submit Medicine Return</a>
+              <a href="{{ url_for('returns.my_requests') }}" class="btn btn--soft">My Requests</a>
+            {% endif %}
           {% else %}
             <a href="{{ url_for('auth.signup') }}" class="btn btn--primary">Create an Account</a>
             <a href="{{ url_for('auth.login') }}" class="btn btn--soft">Login</a>
@@ -274,6 +280,6 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='js/script.js', v='5.1') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/script.js', v='6.0') }}" defer></script>
 </body>
 </html>

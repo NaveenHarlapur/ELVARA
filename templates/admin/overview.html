@@ -1,0 +1,258 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Admin Overview — {{ project.name }}{% endblock %}
+{% block admin_topbar_title %}Dashboard Overview{% endblock %}
+
+{% block admin_topbar_actions %}
+  <button
+    type="button"
+    class="btn btn--outline-sm"
+    data-admin-refresh
+    data-overview-url="{{ url_for('admin.overview_api') }}"
+  >
+    Refresh Overview
+  </button>
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-stack" data-admin-dashboard>
+  <!-- Sync Status Bar -->
+  <div class="admin-topbar" role="region" aria-label="Supabase sync status">
+    <div class="admin-topbar__status">
+      <span
+        class="admin-sync-dot {% if overview.connected %}is-live{% else %}is-offline{% endif %}"
+        data-admin-sync-dot
+        aria-hidden="true"
+      ></span>
+      <div>
+        <strong data-admin-sync-label>
+          {% if overview.connected %}
+            Supabase Live Sync
+          {% else %}
+            Supabase Unavailable
+          {% endif %}
+        </strong>
+        <span class="mono-num" data-admin-refreshed>
+          Last synced: {{ overview.refreshed_at }}
+        </span>
+      </div>
+    </div>
+
+    <div class="admin-topbar__actions">
+      <a href="{{ url_for('admin.requests_list') }}" class="btn btn--primary btn--sm">
+        Manage Requests &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Welcome Header -->
+  <div class="dash-welcome dash-welcome--admin">
+    <div>
+      <p class="eyebrow eyebrow--light">
+        <span class="eyebrow__rule eyebrow__rule--yellow" aria-hidden="true"></span>
+        Step 6 &middot; Admin Management
+      </p>
+      <h1 class="dash-welcome__title">ELVARA Operations Overview</h1>
+      <p class="dash-welcome__text">
+        Review students' medicine return submissions, approve eligible returns,
+        record rejection reasons, and track authorized collections in real time.
+      </p>
+    </div>
+    <div class="dash-welcome__badge">
+      <span class="mono-label mono-label--yellow">Access Level</span>
+      <strong>Administrator</strong>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div class="admin-loading" data-admin-loading hidden aria-live="polite">
+    <div class="ocr-spinner" aria-hidden="true"></div>
+    <div>
+      <strong>Refreshing live statistics from Supabase…</strong>
+      <span>Fetching latest medicine return counts and activity.</span>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div
+    class="form-alert form-alert--error admin-error-box"
+    role="alert"
+    data-admin-error
+    {% if not overview.error %}hidden{% endif %}
+  >
+    <strong>Unable to load live Supabase statistics</strong>
+    <p data-admin-error-msg>{{ overview.error or '' }}</p>
+    <button
+      type="button"
+      class="btn btn--outline-sm"
+      style="margin-top: 0.65rem;"
+      data-admin-retry
+    >
+      Retry Connection
+    </button>
+  </div>
+
+  <!-- 5 Overview KPI Cards -->
+  <section aria-label="Medicine return overview statistics">
+    <div class="admin-kpi-grid" data-admin-kpis>
+      <article class="stat-tile admin-kpi-card">
+        <span class="mono-label">Total Requests</span>
+        <strong class="stat-tile__value mono-num" data-kpi="total">{{ return_stats.total }}</strong>
+        <span class="admin-kpi-sub">All student submissions</span>
+      </article>
+
+      <article class="stat-tile stat-tile--pending admin-kpi-card">
+        <span class="mono-label">Pending Requests</span>
+        <strong class="stat-tile__value mono-num" data-kpi="pending">{{ return_stats.pending }}</strong>
+        <span class="admin-kpi-sub">Awaiting admin review</span>
+      </article>
+
+      <article class="stat-tile stat-tile--approved admin-kpi-card">
+        <span class="mono-label">Approved Requests</span>
+        <strong class="stat-tile__value mono-num" data-kpi="approved">{{ return_stats.approved }}</strong>
+        <span class="admin-kpi-sub">Ready for collection</span>
+      </article>
+
+      <article class="stat-tile stat-tile--rejected admin-kpi-card">
+        <span class="mono-label">Rejected Requests</span>
+        <strong class="stat-tile__value mono-num" data-kpi="rejected">{{ return_stats.rejected }}</strong>
+        <span class="admin-kpi-sub">Declined with reason</span>
+      </article>
+
+      <article class="stat-tile stat-tile--collected admin-kpi-card">
+        <span class="mono-label">Collected Medicines</span>
+        <strong class="stat-tile__value mono-num" data-kpi="collected">{{ return_stats.collected }}</strong>
+        <span class="admin-kpi-sub" data-kpi-units>
+          {% if overview.collected_units > 0 %}
+            {{ overview.collected_units }} units disposed
+          {% else %}
+            Completed handoffs
+          {% endif %}
+        </span>
+      </article>
+    </div>
+  </section>
+
+  <!-- Quick Links to Admin Queues -->
+  <section class="admin-quick-grid" aria-label="Management queues">
+    <a href="{{ url_for('admin.requests_list', status='Pending') }}" class="admin-quick-card">
+      <span class="mono-label">Action Queue</span>
+      <strong>Review Pending Requests</strong>
+      <span class="cell-muted">Approve or reject incoming submissions with reasons.</span>
+    </a>
+    <a href="{{ url_for('admin.collections') }}" class="admin-quick-card">
+      <span class="mono-label">Logistics</span>
+      <strong>Collection Management</strong>
+      <span class="cell-muted">Mark approved medicines as collected for disposal.</span>
+    </a>
+    <a href="{{ url_for('admin.analytics') }}" class="admin-quick-card">
+      <span class="mono-label">Insights</span>
+      <strong>Platform Analytics</strong>
+      <span class="cell-muted">View category distribution, rates, and monthly trends.</span>
+    </a>
+  </section>
+
+  <!-- Recent Medicine Return Requests -->
+  <section class="dash-panel" aria-labelledby="recent-returns-heading">
+    <div class="dash-panel__head">
+      <div>
+        <p class="mono-label">Supabase Cloud Ledger</p>
+        <h2 class="dash-panel__title" id="recent-returns-heading">Recent Medicine Return Requests</h2>
+      </div>
+      <a href="{{ url_for('admin.requests_list') }}" class="btn btn--outline-sm">View All Requests</a>
+    </div>
+
+    <div data-admin-returns-empty {% if recent_returns %}hidden{% endif %}>
+      <div class="empty-state">
+        <div class="empty-state__icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M4 11L12 5L20 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.5 9.5V19H17.5V9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h3>No medicine return requests yet.</h3>
+        <p>
+          {% if overview.error %}
+            Live return activity cannot be displayed until Supabase is connected.
+          {% else %}
+            Once students submit medicine return requests, the latest entries and management actions will appear here.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="table-wrap" data-admin-returns-table-wrap {% if not recent_returns %}hidden{% endif %}>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Medicine</th>
+            <th>Category</th>
+            <th>Qty</th>
+            <th>Expiry</th>
+            <th>Submitted By</th>
+            <th>Submitted</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody data-admin-returns-tbody>
+          {% for item in recent_returns %}
+            <tr>
+              <td class="cell-strong">{{ item.medicine_name }}</td>
+              <td><span class="category-tag">{{ item.category }}</span></td>
+              <td class="mono-num">{{ item.quantity }}</td>
+              <td class="mono-num">{{ item.expiry_date_display }}</td>
+              <td>
+                <div>{{ item.submitted_by }}</div>
+                <div class="cell-muted">{{ item.submitted_email }}</div>
+              </td>
+              <td class="mono-num cell-muted">{{ item.created_at_display }}</td>
+              <td>
+                <span class="status-pill status-pill--{{ item.status | lower }}">
+                  {{ item.status }}
+                </span>
+              </td>
+              <td>
+                <a href="{{ url_for('admin.request_detail', return_id=item.id) }}" class="table-link">
+                  Review &rarr;
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Admin Profile & Accounts Summary -->
+  <section class="dash-panel" aria-labelledby="admin-profile-heading">
+    <div class="dash-panel__head">
+      <div>
+        <p class="mono-label">Authenticated Session</p>
+        <h2 class="dash-panel__title" id="admin-profile-heading">Administrator Profile</h2>
+      </div>
+      <span class="role-badge role-badge--admin">
+        {{ user_stats.total_users }} accounts ({{ user_stats.standard_users }} students &middot; {{ user_stats.admins }} admins)
+      </span>
+    </div>
+
+    <dl class="profile-grid">
+      <div class="profile-field">
+        <dt>Full Name</dt>
+        <dd>{{ user.full_name }}</dd>
+      </div>
+      <div class="profile-field">
+        <dt>Email Address</dt>
+        <dd>{{ user.email }}</dd>
+      </div>
+      <div class="profile-field">
+        <dt>Phone Number</dt>
+        <dd class="mono-num">{{ user.phone }}</dd>
+      </div>
+      <div class="profile-field">
+        <dt>Admin Since</dt>
+        <dd class="mono-num">{{ user.created_at }}</dd>
+      </div>
+    </dl>
+  </section>
+</div>
+{% endblock %}

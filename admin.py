@@ -44,6 +44,7 @@ def _render_admin_not_found() -> tuple[str, int]:
     template = """
     {% extends "admin/base_admin.html" %}
     {% block title %}Request Not Found — ELVARA Admin{% endblock %}
+    {% block admin_topbar_title %}Request Not Found{% endblock %}
     {% block admin_content %}
     <section class="dash-panel" style="max-width: 640px;">
       <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>Error 404</p>

@@ -20,10 +20,8 @@ from flask import Flask, jsonify, render_template, render_template_string, reque
 from werkzeug.security import generate_password_hash
 
 from admin import admin_bp
-from admin_service import get_admin_dashboard_overview
 from auth import (
     EMAIL_REGEX,
-    admin_required,
     auth_bp,
     get_csrf_token,
     load_current_user,
@@ -35,7 +33,6 @@ from database import (
     create_user,
     ensure_admin_from_env,
     init_db,
-    list_users,
 )
 from ocr import ocr_bp
 from returns import SAFETY_NOTICE_TEXT, returns_bp
@@ -66,7 +63,7 @@ if not logging.getLogger().handlers:
 PROJECT_META: dict[str, Any] = {
     "name": "ELVARA",
     "tagline": "Smart Medicine Return and Safe Disposal Platform",
-    "phase": "Phase 5 — OCR Scanning",
+    "phase": "Step 6 — Admin Management",
     "description": (
         "A responsible medicine return platform designed to help households "
         "identify unused or expired medicine packaging and route it toward "

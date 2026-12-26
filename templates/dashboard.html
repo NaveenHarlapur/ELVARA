@@ -56,14 +56,6 @@
             </svg>
             My Profile
           </a>
-          {% if user.role == 'admin' %}
-            <a href="{{ url_for('admin_dashboard') }}" class="dash-nav__link dash-nav__link--admin">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 3.5L19 6.5V12C19 16.2 15.8 19.4 12 20.5C8.2 19.4 5 16.2 5 12V6.5L12 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-              </svg>
-              Admin Console
-            </a>
-          {% endif %}
         </nav>
 
         <form method="post" action="{{ url_for('auth.logout') }}" class="dash-logout-form">

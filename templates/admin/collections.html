@@ -1,0 +1,132 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}Collection Management — ELVARA Admin{% endblock %}
+{% block admin_topbar_title %}Collection Management{% endblock %}
+
+{% block admin_content %}
+<div class="admin-stack">
+  {% if error %}
+    <div class="form-alert form-alert--error" role="alert">
+      <strong>Unable to load collection queue</strong>
+      <p>{{ error }}</p>
+    </div>
+  {% endif %}
+
+  <div class="admin-stats">
+    <div class="stat-tile stat-tile--approved">
+      <span class="mono-label">Ready for Collection</span>
+      <strong class="stat-tile__value mono-num">{{ ready_items | length }}</strong>
+      <span class="admin-kpi-sub">{{ ready_units }} total units</span>
+    </div>
+    <div class="stat-tile stat-tile--collected">
+      <span class="mono-label">Collected Requests</span>
+      <strong class="stat-tile__value mono-num">{{ collected_items | length }}</strong>
+      <span class="admin-kpi-sub">{{ collected_units }} units disposed</span>
+    </div>
+  </div>
+
+  <!-- Approved Queue Awaiting Handoff -->
+  <section class="dash-panel" aria-labelledby="ready-queue-heading">
+    <div class="dash-panel__head">
+      <div>
+        <p class="mono-label">Approved &middot; Pending Pickup / Drop-off</p>
+        <h2 class="dash-panel__title" id="ready-queue-heading">Ready for Collection</h2>
+      </div>
+    </div>
+
+    {% if ready_items %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Category</th>
+              <th>Qty</th>
+              <th>Student</th>
+              <th>Expiry</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in ready_items %}
+              <tr>
+                <td class="cell-strong">{{ item.medicine_name }}</td>
+                <td><span class="category-tag">{{ item.category }}</span></td>
+                <td class="mono-num">{{ item.quantity }}</td>
+                <td>
+                  <div>{{ item.submitted_by }}</div>
+                  <div class="cell-muted">{{ item.submitted_email }}</div>
+                </td>
+                <td class="mono-num">{{ item.expiry_date_display }}</td>
+                <td>
+                  <div class="admin-inline-actions">
+                    <form method="post" action="{{ url_for('admin.collect_request', return_id=item.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="next" value="collections">
+                      <button type="submit" class="btn btn--primary btn--sm">Mark Collected</button>
+                    </form>
+                    <a href="{{ url_for('admin.request_detail', return_id=item.id) }}" class="table-link">Inspect</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No approved medicines waiting for collection.</h3>
+        <p>Approve pending submissions from Medicine Requests to add them to this collection queue.</p>
+        <a href="{{ url_for('admin.requests_list', status='Pending') }}" class="btn btn--soft">View Pending Requests</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Completed Collections Log -->
+  <section class="dash-panel" aria-labelledby="collected-log-heading">
+    <div class="dash-panel__head">
+      <div>
+        <p class="mono-label">Safe Disposal Log</p>
+        <h2 class="dash-panel__title" id="collected-log-heading">Collected Medicines</h2>
+      </div>
+    </div>
+
+    {% if collected_items %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Category</th>
+              <th>Qty</th>
+              <th>Student</th>
+              <th>Collected</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in collected_items %}
+              <tr>
+                <td class="cell-strong">{{ item.medicine_name }}</td>
+                <td><span class="category-tag">{{ item.category }}</span></td>
+                <td class="mono-num">{{ item.quantity }}</td>
+                <td>{{ item.submitted_by }}</td>
+                <td class="mono-num cell-muted">
+                  {{ item.collected_at_display if item.collected_at_display != '—' else item.updated_at_display }}
+                </td>
+                <td>
+                  <a href="{{ url_for('admin.request_detail', return_id=item.id) }}" class="table-link">View &rarr;</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No medicines collected yet.</h3>
+        <p>Once an approved return is handed over, it will appear in this completed disposal log.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

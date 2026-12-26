@@ -34,10 +34,16 @@
       {% if item.status == 'Rejected' %}
         <div class="tracker-rejected" role="status">
           <span class="status-pill status-pill--rejected">Rejected</span>
-          <p>
-            This return request was marked <strong>Rejected</strong>. Please review
-            your packaging details and submit a new request if appropriate.
-          </p>
+          <div>
+            <p>
+              This return request was marked <strong>Rejected</strong>.
+              {% if item.rejection_reason %}
+                <br><strong>Reason:</strong> {{ item.rejection_reason }}
+              {% else %}
+                Please review your packaging details and submit a new request if appropriate.
+              {% endif %}
+            </p>
+          </div>
         </div>
       {% else %}
         {% set step_order = {'Pending': 1, 'Approved': 2, 'Collected': 3} %}

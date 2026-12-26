@@ -109,7 +109,11 @@ def _validate_uuid(value: str, label: str = "request ID") -> str:
 def _is_missing_column_error(exc: Exception) -> bool:
     code = str(getattr(exc, "code", "") or "")
     msg = (str(getattr(exc, "message", "") or exc)).lower()
-    return code in ("42703", "PGRST204") or "column" in msg and "does not exist" in msg
+    return (
+        code in ("42703", "PGRST204")
+        or ("column" in msg and "does not exist" in msg)
+        or ("schema cache" in msg and "column" in msg)
+    )
 
 
 def _select_returns(sb: Any, *, return_id: str | None = None) -> tuple[list[dict[str, Any]], bool]:
@@ -349,6 +353,8 @@ def _update_return_status(
                 payload["reviewed_by"] = _validate_uuid(admin_user_id, "admin user ID")
             except AdminValidationError:
                 pass
+        if target_status == "Approved":
+            payload["rejection_reason"] = None
         if target_status == "Rejected" and rejection_reason:
             payload["rejection_reason"] = rejection_reason
         if target_status == "Collected":

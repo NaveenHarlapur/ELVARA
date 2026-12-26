@@ -1,0 +1,170 @@
+{% extends "admin/base_admin.html" %}
+{% block title %}
+  {% if selected_status %}{{ selected_status }} Requests{% else %}Medicine Requests{% endif %} — ELVARA Admin
+{% endblock %}
+{% block admin_topbar_title %}
+  {% if selected_status %}{{ selected_status }} Requests{% else %}All Medicine Return Requests{% endif %}
+{% endblock %}
+
+{% block admin_content %}
+<div class="admin-stack">
+  {% if error %}
+    <div class="form-alert form-alert--error" role="alert">
+      <strong>Unable to load medicine requests</strong>
+      <p>{{ error }}</p>
+    </div>
+  {% endif %}
+
+  {% if not has_audit_columns %}
+    <div class="dash-notice" role="status">
+      <strong>Compatibility mode active:</strong> Run
+      <code>sql/migrations/002_step6_admin_management.sql</code> in the Supabase
+      SQL Editor to enable dedicated <code>rejection_reason</code>,
+      <code>reviewed_by</code>, <code>reviewed_at</code>, and
+      <code>collected_at</code> columns.
+    </div>
+  {% endif %}
+
+  <!-- Summary Counts -->
+  <div class="admin-kpi-grid">
+    <a href="{{ url_for('admin.requests_list') }}" class="stat-tile admin-kpi-card admin-kpi-link">
+      <span class="mono-label">Total</span>
+      <strong class="stat-tile__value mono-num">{{ stats.total }}</strong>
+    </a>
+    <a href="{{ url_for('admin.requests_list', status='Pending') }}" class="stat-tile stat-tile--pending admin-kpi-card admin-kpi-link">
+      <span class="mono-label">Pending</span>
+      <strong class="stat-tile__value mono-num">{{ stats.pending }}</strong>
+    </a>
+    <a href="{{ url_for('admin.requests_list', status='Approved') }}" class="stat-tile stat-tile--approved admin-kpi-card admin-kpi-link">
+      <span class="mono-label">Approved</span>
+      <strong class="stat-tile__value mono-num">{{ stats.approved }}</strong>
+    </a>
+    <a href="{{ url_for('admin.requests_list', status='Rejected') }}" class="stat-tile stat-tile--rejected admin-kpi-card admin-kpi-link">
+      <span class="mono-label">Rejected</span>
+      <strong class="stat-tile__value mono-num">{{ stats.rejected }}</strong>
+    </a>
+    <a href="{{ url_for('admin.collections') }}" class="stat-tile stat-tile--collected admin-kpi-card admin-kpi-link">
+      <span class="mono-label">Collected</span>
+      <strong class="stat-tile__value mono-num">{{ stats.collected }}</strong>
+    </a>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <section class="dash-panel">
+    <form method="get" action="{{ url_for('admin.requests_list') }}" class="admin-filter-form">
+      <div class="field admin-filter-search">
+        <label for="admin-search" class="field__label">Search</label>
+        <input
+          id="admin-search"
+          type="search"
+          name="q"
+          class="field__input"
+          value="{{ search_query }}"
+          placeholder="Search medicine name, student name, email, or ID…"
+        >
+      </div>
+
+      <div class="field">
+        <label for="admin-status" class="field__label">Status</label>
+        <select id="admin-status" name="status" class="field__input">
+          <option value="">All statuses</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="admin-category" class="field__label">Category</label>
+        <select id="admin-category" name="category" class="field__input">
+          <option value="">All categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="admin-filter-actions">
+        <button type="submit" class="btn btn--primary">Apply</button>
+        <a href="{{ url_for('admin.requests_list') }}" class="btn btn--outline-sm">Reset</a>
+      </div>
+    </form>
+  </section>
+
+  <!-- Requests Table -->
+  <section class="dash-panel" aria-labelledby="requests-table-heading">
+    <div class="dash-panel__head">
+      <div>
+        <p class="mono-label">Showing {{ items | length }} of {{ stats.total }} requests</p>
+        <h2 class="dash-panel__title" id="requests-table-heading">
+          {% if selected_status %}
+            {{ selected_status }} Medicine Returns
+          {% else %}
+            Student Medicine Return Submissions
+          {% endif %}
+        </h2>
+      </div>
+    </div>
+
+    {% if items %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Medicine</th>
+              <th>Category</th>
+              <th>Qty</th>
+              <th>Expiry</th>
+              <th>Student</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+              <tr>
+                <td>
+                  <div class="cell-strong">{{ item.medicine_name }}</div>
+                  <div class="cell-muted mono-num">#{{ item.id[:8] | upper }}</div>
+                </td>
+                <td><span class="category-tag">{{ item.category }}</span></td>
+                <td class="mono-num">{{ item.quantity }}</td>
+                <td class="mono-num">{{ item.expiry_date_display }}</td>
+                <td>
+                  <div>{{ item.submitted_by }}</div>
+                  <div class="cell-muted">{{ item.submitted_email }}</div>
+                </td>
+                <td class="mono-num cell-muted">{{ item.created_at_display }}</td>
+                <td>
+                  <span class="status-pill status-pill--{{ item.status | lower }}">
+                    {{ item.status }}
+                  </span>
+                  {% if item.status == 'Rejected' and item.rejection_reason %}
+                    <div class="cell-muted admin-reason-preview" title="{{ item.rejection_reason }}">
+                      {{ item.rejection_reason | truncate(48) }}
+                    </div>
+                  {% endif %}
+                </td>
+                <td>
+                  <a href="{{ url_for('admin.request_detail', return_id=item.id) }}" class="table-link">
+                    Review / Manage &rarr;
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No matching requests found.</h3>
+        <p>
+          Try clearing the search or filter criteria to view all student medicine return submissions.
+        </p>
+        <a href="{{ url_for('admin.requests_list') }}" class="btn btn--soft">Show All Requests</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

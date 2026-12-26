@@ -3,9 +3,13 @@
 -- =============================================================================
 -- Run this non-destructive script in Supabase SQL Editor.
 -- Adds admin review & collection audit fields to `public.medicine_returns`
--- and adds admin RLS policies for future Supabase Auth JWT sessions.
+-- and adds non-recursive admin RLS policies for future Supabase Auth JWT
+-- sessions.
 -- =============================================================================
 
+-- -----------------------------------------------------------------------------
+-- 1. Non-destructive audit columns & constraints on public.medicine_returns
+-- -----------------------------------------------------------------------------
 alter table public.medicine_returns
   add column if not exists rejection_reason text;
 
@@ -35,34 +39,76 @@ end $$;
 create index if not exists medicine_returns_category_idx
   on public.medicine_returns (category);
 
--- Ensure trigger permits admins in future Supabase Auth JWT sessions while
--- continuing to block standard users from changing status or ownership.
+-- -----------------------------------------------------------------------------
+-- 2. Non-recursive admin helper in private (unexposed) schema
+-- -----------------------------------------------------------------------------
+-- Storing SECURITY DEFINER inside an unexposed schema prevents direct RPC
+-- exposure AND prevents infinite RLS recursion when policies on public.users
+-- check whether the caller is an administrator.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when (select auth.uid()) is null then false
+    else exists (
+      select 1
+      from public.users u
+      where u.id = (select auth.uid())
+        and u.role = 'admin'
+    )
+  end;
+$$;
+
+revoke execute on function private.is_admin() from public, anon;
+grant execute on function private.is_admin() to authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 3. Trigger: strictly block non-admins from tampering with status, ownership,
+--    or admin audit columns (rejection_reason, reviewed_by, reviewed_at,
+--    collected_at)
+-- -----------------------------------------------------------------------------
 create or replace function public.prevent_return_status_tampering()
 returns trigger
 language plpgsql
 security invoker
 set search_path = ''
 as $$
-declare
-  v_is_admin boolean := false;
 begin
-  if current_user in ('anon', 'authenticated') then
-    select exists (
-      select 1 from public.users u
-      where u.id = (select auth.uid()) and u.role = 'admin'
-    ) into v_is_admin;
-
-    if not v_is_admin then
-      if tg_op = 'INSERT' and new.status is distinct from 'Pending' then
+  if current_user in ('anon', 'authenticated') and not private.is_admin() then
+    if tg_op = 'INSERT' then
+      if new.status is distinct from 'Pending' then
         raise exception 'New medicine return requests must start with Pending status.'
           using errcode = '42501';
       end if;
-      if tg_op = 'UPDATE' and new.status is distinct from old.status then
+      if new.rejection_reason is not null
+         or new.reviewed_by is not null
+         or new.reviewed_at is not null
+         or new.collected_at is not null then
+        raise exception 'Users cannot set admin review or collection fields.'
+          using errcode = '42501';
+      end if;
+    elsif tg_op = 'UPDATE' then
+      if new.status is distinct from old.status then
         raise exception 'Users cannot change medicine return request status.'
           using errcode = '42501';
       end if;
-      if tg_op = 'UPDATE' and new.user_id is distinct from old.user_id then
+      if new.user_id is distinct from old.user_id then
         raise exception 'Users cannot reassign request ownership.'
+          using errcode = '42501';
+      end if;
+      if new.rejection_reason is distinct from old.rejection_reason
+         or new.reviewed_by is distinct from old.reviewed_by
+         or new.reviewed_at is distinct from old.reviewed_at
+         or new.collected_at is distinct from old.collected_at then
+        raise exception 'Users cannot modify admin review or collection fields.'
           using errcode = '42501';
       end if;
     end if;
@@ -71,48 +117,38 @@ begin
 end;
 $$;
 
--- Least-privilege admin RLS policies (for future Supabase Auth JWT sessions)
+drop trigger if exists medicine_returns_prevent_status_tampering on public.medicine_returns;
+create trigger medicine_returns_prevent_status_tampering
+  before insert or update on public.medicine_returns
+  for each row
+  execute function public.prevent_return_status_tampering();
+
+revoke execute on function public.prevent_return_status_tampering() from public, anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- 4. Least-privilege admin RLS policies (for future Supabase Auth JWT sessions)
+-- -----------------------------------------------------------------------------
 drop policy if exists users_select_admin on public.users;
 create policy users_select_admin
   on public.users
   for select
   to authenticated
-  using (
-    exists (
-      select 1 from public.users me
-      where me.id = (select auth.uid()) and me.role = 'admin'
-    )
-  );
+  using (private.is_admin());
 
 drop policy if exists medicine_returns_select_admin on public.medicine_returns;
 create policy medicine_returns_select_admin
   on public.medicine_returns
   for select
   to authenticated
-  using (
-    exists (
-      select 1 from public.users me
-      where me.id = (select auth.uid()) and me.role = 'admin'
-    )
-  );
+  using (private.is_admin());
 
 drop policy if exists medicine_returns_update_admin on public.medicine_returns;
 create policy medicine_returns_update_admin
   on public.medicine_returns
   for update
   to authenticated
-  using (
-    exists (
-      select 1 from public.users me
-      where me.id = (select auth.uid()) and me.role = 'admin'
-    )
-  )
-  with check (
-    exists (
-      select 1 from public.users me
-      where me.id = (select auth.uid()) and me.role = 'admin'
-    )
-  );
+  using (private.is_admin())
+  with check (private.is_admin());
 
 grant update (status, rejection_reason, reviewed_by, reviewed_at, collected_at)
   on table public.medicine_returns to authenticated;
@@ -124,8 +160,5 @@ create policy medicine_images_select_admin
   to authenticated
   using (
     bucket_id = 'medicine-images'
-    and exists (
-      select 1 from public.users me
-      where me.id = (select auth.uid()) and me.role = 'admin'
-    )
+    and private.is_admin()
   );
