@@ -24,3 +24,7 @@ supabase/.temp/
 Thumbs.db
 .vscode/
 .idea/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example

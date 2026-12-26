@@ -141,9 +141,16 @@ def _raise_for_supabase_error(exc: Exception, operation: str) -> None:
         raise SupabaseConnectionError(f"Supabase access denied during {operation}. {hint}") from exc
 
     # Network / transport / API errors
-    logger.warning("Supabase error during %s (%s, code=%s)", operation, type(exc).__name__, code)
+    logger.warning(
+        "Supabase error during %s (%s, code=%s): %s",
+        operation,
+        type(exc).__name__,
+        code,
+        message[:240],
+    )
+    detail = f" (code {code})" if code else ""
     raise SupabaseConnectionError(
-        f"Unable to reach Supabase during {operation}. Please check connectivity and configuration."
+        f"Unable to reach Supabase during {operation}{detail}. Please check connectivity and .env credentials."
     ) from exc
 
 
@@ -231,6 +238,32 @@ def get_user_profile_by_id(
         )
     except Exception as exc:
         _raise_for_supabase_error(exc, "get_user_profile_by_id")
+
+    rows = response.data or []
+    if not rows:
+        return None
+    return _sanitize_profile(rows[0])
+
+
+def get_user_profile_by_email(
+    email: str,
+    *,
+    client: Any | None = None,
+) -> dict[str, Any] | None:
+    """Fetch a single user profile from Supabase by email, or None if missing."""
+    normalized_email = _validate_email(email)
+
+    try:
+        sb = _resolve_client(client)
+        response = (
+            sb.table(USERS_TABLE)
+            .select(USER_PROFILE_COLUMNS)
+            .eq("email", normalized_email)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        _raise_for_supabase_error(exc, "get_user_profile_by_email")
 
     rows = response.data or []
     if not rows:

@@ -33,7 +33,7 @@ from flask import (
     url_for,
 )
 
-from auth import load_current_user, login_required, validate_csrf
+from auth import load_current_user, student_required, validate_csrf
 from ocr_service import (
     OCRServiceError,
     OCRValidationError,
@@ -112,7 +112,7 @@ def _scan_error_response(
 
 @ocr_bp.route("", methods=["GET"])
 @ocr_bp.route("/", methods=["GET"])
-@login_required
+@student_required
 def scan_page() -> Any:
     """Render the OCR packaging scanner page."""
     user = load_current_user()
@@ -145,6 +145,10 @@ def scan_image() -> Any:
             return jsonify({"ok": False, "error": "Please log in to scan medicine packaging."}), 401
         flash("Please log in to access that page.", "warning")
         return redirect(url_for("auth.login", next=url_for("ocr.scan_page")))
+    if user.get("role") == "admin":
+        if wants_json:
+            return jsonify({"ok": False, "error": "OCR scanning is restricted to student accounts."}), 403
+        return redirect(url_for("admin_dashboard"))
 
     if not validate_csrf():
         logger.warning("OCR request [csrf]: invalid or missing CSRF token.")
@@ -246,7 +250,7 @@ def scan_image() -> Any:
 
 
 @ocr_bp.route("/verify", methods=["POST"])
-@login_required
+@student_required
 def verify_and_continue() -> Any:
     """Save user-verified OCR fields in session and redirect to the existing return form."""
     user = load_current_user()
@@ -333,7 +337,7 @@ def verify_and_continue() -> Any:
 
 
 @ocr_bp.route("/clear", methods=["POST"])
-@login_required
+@student_required
 def clear_prefill() -> Any:
     """Clear any saved OCR prefill draft."""
     if validate_csrf():

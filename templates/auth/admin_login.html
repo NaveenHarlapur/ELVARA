@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Admin Login — {{ project.name }}{% endblock %}
+
+{% block content %}
+<section class="auth-section">
+  <div class="container">
+    <div class="auth-shell auth-shell--compact">
+      <!-- Left: Forest-Green Admin Brand Panel -->
+      <aside class="auth-aside">
+        <div class="auth-aside__top">
+          <span class="auth-pill">
+            <span class="auth-pill__dot" aria-hidden="true"></span>
+            Restricted &middot; Admin Console
+          </span>
+          <h1 class="auth-aside__title">
+            ELVARA <em>Administrator</em> Access.
+          </h1>
+          <p class="auth-aside__text">
+            Sign in with an authorized ELVARA administrator account to view
+            live medicine return metrics, monitor collection readiness, and
+            manage platform operations.
+          </p>
+        </div>
+
+        <div class="auth-note-box">
+          <span class="mono-label mono-label--yellow">Role-Verified Sessions</span>
+          <p>
+            Administrator credentials are validated against cryptographic
+            password hashes on the server. Standard user accounts cannot sign
+            in through this console.
+          </p>
+        </div>
+
+        <p class="auth-aside__foot">
+          Standard user or student?
+          <a href="{{ url_for('auth.login') }}" style="color: var(--yellow); text-decoration: underline;">
+            Go to User Login
+          </a>
+        </p>
+      </aside>
+
+      <!-- Right: Warm-Ivory Admin Login Form -->
+      <div class="auth-card">
+        <div class="auth-card__head">
+          <p class="eyebrow"><span class="eyebrow__rule" aria-hidden="true"></span>Admin Sign In</p>
+          <h2 class="auth-card__title">Log in to Admin Console</h2>
+          <p class="auth-card__sub">Enter your administrator email address and password.</p>
+        </div>
+
+        {% if errors %}
+          <div class="form-alert form-alert--error" role="alert">
+            <ul>
+              {% for error in errors %}
+                <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.admin_login') }}" class="auth-form" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if next_url %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+          {% endif %}
+
+          <div class="field">
+            <label for="admin_email" class="field__label">Administrator Email</label>
+            <input
+              id="admin_email"
+              name="email"
+              type="email"
+              class="field__input"
+              value="{{ email }}"
+              autocomplete="username"
+              placeholder="admin@elvara.local"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="admin_password" class="field__label">Password</label>
+            <div class="field__password">
+              <input
+                id="admin_password"
+                name="password"
+                type="password"
+                class="field__input"
+                autocomplete="current-password"
+                placeholder="Enter administrator password"
+                required
+              >
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="admin_password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--lg btn--full auth-submit">
+            Sign In to Admin Dashboard
+          </button>
+        </form>
+
+        <p class="auth-card__switch">
+          Looking for the household dashboard?
+          <a href="{{ url_for('auth.login') }}">Sign in as a User</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

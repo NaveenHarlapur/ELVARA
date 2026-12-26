@@ -19,6 +19,7 @@ from typing import Any
 
 from flask import (
     Blueprint,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -28,7 +29,8 @@ from flask import (
     url_for,
 )
 
-from auth import load_current_user, login_required, validate_csrf
+from auth import load_current_user, student_required, validate_csrf
+from database import set_user_supabase_id
 from returns_service import (
     MEDICINE_CATEGORIES,
     RETURN_STATUSES,
@@ -43,10 +45,15 @@ from returns_service import (
     validate_image_file,
     validate_return_form,
 )
-from supabase_config import SupabaseConnectionError, SupabaseNotConfiguredError
+from supabase_config import (
+    SupabaseConnectionError,
+    SupabaseNotConfiguredError,
+    is_supabase_configured,
+)
 from supabase_service import (
     DuplicateProfileError,
     create_user_profile,
+    get_user_profile_by_email,
     user_profile_exists,
 )
 
@@ -84,28 +91,40 @@ def _render_not_found() -> tuple[str, int]:
     return render_template_string(template), 404
 
 
-def _ensure_profile_synced(local_user: dict[str, Any]) -> None:
-    """Ensure the authenticated user's profile row exists in Supabase before FK insert."""
+def _ensure_profile_synced(local_user: dict[str, Any]) -> str:
+    """Ensure the authenticated user's profile row exists in Supabase before FK insert.
+
+    Returns the canonical Supabase user UUID (re-linking SQLite if the email
+    already exists in Supabase under a prior UUID).
+    """
     supabase_id = local_user.get("supabase_id")
     if not supabase_id:
         raise SupabaseConnectionError("Your account is missing a linked Supabase profile ID.")
     if user_profile_exists(supabase_id):
-        return
+        return supabase_id
     try:
-        create_user_profile(
+        created = create_user_profile(
             user_id=supabase_id,
             full_name=local_user["full_name"],
             email=local_user["email"],
             phone=local_user["phone"],
             role=local_user.get("role", "user"),
         )
+        return str(created.get("id") or supabase_id)
     except DuplicateProfileError:
-        pass
+        existing = get_user_profile_by_email(local_user["email"])
+        if existing and existing.get("id"):
+            canonical_id = str(existing["id"])
+            set_user_supabase_id(current_app.config["DATABASE"], local_user["id"], canonical_id)
+            local_user["supabase_id"] = canonical_id
+            logger.info("Re-linked local user_id=%s to existing Supabase profile=%s", local_user["id"], canonical_id)
+            return canonical_id
+        raise
 
 
 @returns_bp.route("", methods=["GET"])
 @returns_bp.route("/", methods=["GET"])
-@login_required
+@student_required
 def my_requests() -> Any:
     """Display all medicine return requests owned by the current user."""
     local_user = load_current_user()
@@ -150,7 +169,7 @@ def my_requests() -> Any:
 
 
 @returns_bp.route("/new", methods=["GET", "POST"])
-@login_required
+@student_required
 def new_request() -> Any:
     """Display and process the Medicine Return Request submission form."""
     local_user = load_current_user()
@@ -187,8 +206,18 @@ def new_request() -> Any:
                 form_data["description"] = " | ".join(extra_notes)
 
     if request.method == "POST":
+        logger.info(
+            "Return submit [start]: user_id=%s supabase_id=%s form_keys=%s file_keys=%s",
+            local_user.get("id"),
+            local_user.get("supabase_id"),
+            [k for k in request.form.keys() if k != "csrf_token"],
+            list(request.files.keys()),
+        )
+
         if not validate_csrf():
+            logger.warning("Return submit [csrf]: invalid CSRF token.")
             errors.append("Your session expired. Please submit the form again.")
+            flash(errors[0], "error")
             return (
                 render_template(
                     "returns/new.html",
@@ -196,6 +225,7 @@ def new_request() -> Any:
                     categories=MEDICINE_CATEGORIES,
                     form_data=form_data,
                     errors=errors,
+                    supabase_configured=is_supabase_configured(),
                     safety_notice=SAFETY_NOTICE_TEXT,
                 ),
                 400,
@@ -220,6 +250,8 @@ def new_request() -> Any:
                 errors.append(str(exc))
 
         if errors:
+            logger.warning("Return submit [validation_error]: %s", errors)
+            flash(errors[0], "error")
             return (
                 render_template(
                     "returns/new.html",
@@ -227,6 +259,7 @@ def new_request() -> Any:
                     categories=MEDICINE_CATEGORIES,
                     form_data=form_data,
                     errors=errors,
+                    supabase_configured=is_supabase_configured(),
                     safety_notice=SAFETY_NOTICE_TEXT,
                 ),
                 400,
@@ -235,6 +268,8 @@ def new_request() -> Any:
         supabase_id = local_user.get("supabase_id")
         if not supabase_id:
             errors.append("Your account is not linked to Supabase yet. Please register a new account or contact an administrator.")
+            logger.error("Return submit [no_supabase_id]: user_id=%s", local_user.get("id"))
+            flash(errors[0], "error")
             return (
                 render_template(
                     "returns/new.html",
@@ -242,6 +277,7 @@ def new_request() -> Any:
                     categories=MEDICINE_CATEGORIES,
                     form_data=form_data,
                     errors=errors,
+                    supabase_configured=is_supabase_configured(),
                     safety_notice=SAFETY_NOTICE_TEXT,
                 ),
                 503,
@@ -249,18 +285,20 @@ def new_request() -> Any:
 
         uploaded_path: str | None = None
         try:
-            _ensure_profile_synced(local_user)
+            canonical_user_id = _ensure_profile_synced(local_user)
+            logger.info("Return submit [profile_ok]: supabase_id=%s", canonical_user_id)
 
             if validated_image is not None:
                 uploaded_path = upload_medicine_image(
-                    supabase_id,
+                    canonical_user_id,
                     validated_image["bytes"],
                     validated_image["ext"],
                     validated_image["content_type"],
                 )
+                logger.info("Return submit [image_uploaded]: path=%s", uploaded_path)
 
             created = create_medicine_return(
-                user_id=supabase_id,
+                user_id=canonical_user_id,
                 medicine_name=cleaned["medicine_name"],
                 category=cleaned["category"],
                 expiry_date=cleaned["expiry_date"],
@@ -268,10 +306,18 @@ def new_request() -> Any:
                 description=cleaned["description"],
                 image_url=uploaded_path,
             )
-        except SupabaseNotConfiguredError:
+            logger.info(
+                "Return submit [saved]: id=%s user_id=%s status=%s",
+                created.get("id"),
+                canonical_user_id,
+                created.get("status"),
+            )
+        except SupabaseNotConfiguredError as exc:
             if uploaded_path:
                 delete_medicine_image(uploaded_path)
-            errors.append("Supabase is not configured. Add SUPABASE_URL and SUPABASE_KEY to your .env file before submitting return requests.")
+            logger.error("Return submit [not_configured]: %s", exc)
+            errors.append(str(exc))
+            flash(errors[0], "error")
             return (
                 render_template(
                     "returns/new.html",
@@ -279,6 +325,7 @@ def new_request() -> Any:
                     categories=MEDICINE_CATEGORIES,
                     form_data=form_data,
                     errors=errors,
+                    supabase_configured=False,
                     safety_notice=SAFETY_NOTICE_TEXT,
                 ),
                 503,
@@ -286,8 +333,9 @@ def new_request() -> Any:
         except (ImageUploadError, ReturnValidationError, SupabaseConnectionError) as exc:
             if uploaded_path:
                 delete_medicine_image(uploaded_path)
-            logger.warning("Medicine return submission failed for id=%s: %s", supabase_id, exc)
+            logger.warning("Return submit [failed]: id=%s error=%s", supabase_id, exc)
             errors.append(str(exc))
+            flash(errors[0], "error")
             return (
                 render_template(
                     "returns/new.html",
@@ -295,9 +343,28 @@ def new_request() -> Any:
                     categories=MEDICINE_CATEGORIES,
                     form_data=form_data,
                     errors=errors,
+                    supabase_configured=is_supabase_configured(),
                     safety_notice=SAFETY_NOTICE_TEXT,
                 ),
                 502,
+            )
+        except Exception:
+            if uploaded_path:
+                delete_medicine_image(uploaded_path)
+            logger.exception("Return submit [unexpected_error]: id=%s", supabase_id)
+            errors.append("An unexpected error occurred while saving your return request. Please check the Flask terminal logs.")
+            flash(errors[0], "error")
+            return (
+                render_template(
+                    "returns/new.html",
+                    user=local_user,
+                    categories=MEDICINE_CATEGORIES,
+                    form_data=form_data,
+                    errors=errors,
+                    supabase_configured=is_supabase_configured(),
+                    safety_notice=SAFETY_NOTICE_TEXT,
+                ),
+                500,
             )
 
         flash(f"Return request for '{created['medicine_name']}' submitted with status Pending.", "success")
@@ -310,12 +377,13 @@ def new_request() -> Any:
         form_data=form_data,
         errors=errors,
         ocr_meta=ocr_meta,
+        supabase_configured=is_supabase_configured(),
         safety_notice=SAFETY_NOTICE_TEXT,
     )
 
 
 @returns_bp.route("/<return_id>", methods=["GET"])
-@login_required
+@student_required
 def request_detail(return_id: str) -> Any:
     """View full details, status timeline, and packaging image for an owned request."""
     local_user = load_current_user()

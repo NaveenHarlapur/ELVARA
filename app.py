@@ -19,13 +19,15 @@ import click
 from flask import Flask, jsonify, render_template, render_template_string, request
 from werkzeug.security import generate_password_hash
 
+from admin import admin_bp
+from admin_service import get_admin_dashboard_overview
 from auth import (
     EMAIL_REGEX,
     admin_required,
     auth_bp,
     get_csrf_token,
     load_current_user,
-    login_required,
+    student_required,
     validate_password_strength,
 )
 from database import (
@@ -190,6 +192,32 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(returns_bp)
     app.register_blueprint(ocr_bp)
+    app.register_blueprint(admin_bp)
+
+    # Preserve existing url_for('admin_dashboard') references across templates.
+    app.add_url_rule(
+        "/admin",
+        endpoint="admin_dashboard",
+        view_func=app.view_functions["admin.overview"],
+        methods=["GET"],
+    )
+
+    @app.after_request
+    def prevent_protected_cache(response: Any) -> Any:
+        """Prevent browsers from caching protected pages after logout."""
+        path = request.path or ""
+        is_protected = (
+            path.startswith("/admin")
+            or path.startswith("/dashboard")
+            or path.startswith("/returns")
+            or path.startswith("/ocr")
+            or load_current_user() is not None
+        )
+        if is_protected and not path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        return response
 
     @app.context_processor
     def inject_globals() -> dict[str, Any]:
@@ -231,7 +259,7 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
     # Protected Dashboards
     # -----------------------------------------------------------------------
     @app.route("/dashboard")
-    @login_required
+    @student_required
     def dashboard() -> str:
         """Protected dashboard for authenticated users.
 
@@ -296,24 +324,6 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
             recent_returns=recent_returns,
             returns_notice=returns_notice,
             safety_notice=SAFETY_NOTICE_TEXT,
-        )
-
-    @app.route("/admin")
-    @admin_required
-    def admin_dashboard() -> str:
-        """Protected admin dashboard placeholder restricted to Admin role."""
-        user = load_current_user()
-        accounts = list_users(app.config["DATABASE"])
-        stats = {
-            "total_users": len(accounts),
-            "standard_users": sum(1 for a in accounts if a["role"] == "user"),
-            "admins": sum(1 for a in accounts if a["role"] == "admin"),
-        }
-        return render_template(
-            "admin_dashboard.html",
-            user=user,
-            accounts=accounts,
-            stats=stats,
         )
 
     # -----------------------------------------------------------------------

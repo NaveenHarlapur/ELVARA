@@ -79,7 +79,12 @@ def is_safe_redirect_url(target: str | None) -> bool:
 # Session User Resolution & Authorization Decorators
 # ---------------------------------------------------------------------------
 def load_current_user() -> dict[str, Any] | None:
-    """Resolve the active authenticated user from the database."""
+    """Resolve the active authenticated user from the database.
+
+    Always verifies the authoritative role from the database and clears the
+    session if the cached session role does not match (prevents stale or
+    tampered role reuse).
+    """
     if hasattr(g, "_current_user"):
         return g._current_user
 
@@ -90,7 +95,12 @@ def load_current_user() -> dict[str, Any] | None:
 
     user = get_user_by_id(current_app.config["DATABASE"], user_id)
     if user is None:
-        # Clear stale session if account no longer exists.
+        session.clear()
+        g._current_user = None
+        return None
+
+    session_role = session.get("user_role")
+    if session_role is not None and session_role != user.get("role"):
         session.clear()
         g._current_user = None
         return None
@@ -137,6 +147,27 @@ def login_required(view: Callable[..., Any]) -> Callable[..., Any]:
     return wrapped
 
 
+def student_required(view: Callable[..., Any]) -> Callable[..., Any]:
+    """Require an authenticated standard (student/household) account.
+
+    Administrators are redirected to the Admin Console so student submission,
+    OCR, and My Requests tools stay strictly separated from admin operations.
+    """
+
+    @wraps(view)
+    def wrapped(*args: Any, **kwargs: Any) -> Any:
+        user = load_current_user()
+        if user is None:
+            flash("Please log in to access that page.", "warning")
+            return redirect(url_for("auth.login", next=request.path))
+        if user.get("role") == "admin":
+            flash("Student submission tools are restricted to student accounts.", "info")
+            return redirect(url_for("admin_dashboard"))
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 def admin_required(view: Callable[..., Any]) -> Callable[..., Any]:
     """Require an authenticated administrator session."""
 
@@ -145,7 +176,7 @@ def admin_required(view: Callable[..., Any]) -> Callable[..., Any]:
         user = load_current_user()
         if user is None:
             flash("Please log in with an administrator account to continue.", "warning")
-            return redirect(url_for("auth.login", next=request.path))
+            return redirect(url_for("auth.admin_login", next=request.path))
         if user.get("role") != "admin":
             return _render_forbidden()
         return view(*args, **kwargs)
@@ -357,6 +388,58 @@ def login() -> Any:
         return redirect(url_for("dashboard"))
 
     return render_template("auth/login.html", errors=errors, email=email, next_url=next_url)
+
+
+@auth_bp.route("/admin/login", methods=["GET", "POST"])
+def admin_login() -> Any:
+    """Display and process the dedicated Administrator login form."""
+    current = load_current_user()
+    if current is not None:
+        if current.get("role") == "admin":
+            return redirect(url_for("admin_dashboard"))
+        return _render_forbidden()
+
+    email = ""
+    errors: list[str] = []
+    next_url = request.args.get("next", "")
+
+    if request.method == "POST":
+        next_url = request.form.get("next", "")
+        if not validate_csrf():
+            errors.append("Your session expired. Please submit the form again.")
+            return render_template("auth/admin_login.html", errors=errors, email=email, next_url=next_url), 400
+
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        if not email or not password:
+            errors.append("Please enter both your administrator email and password.")
+            return render_template("auth/admin_login.html", errors=errors, email=email, next_url=next_url), 400
+
+        user = get_user_by_email(current_app.config["DATABASE"], email, include_password=True)
+        if (
+            user is None
+            or user.get("role") != "admin"
+            or not check_password_hash(user["password_hash"], password)
+        ):
+            errors.append("Invalid administrator credentials or insufficient privileges.")
+            return render_template("auth/admin_login.html", errors=errors, email=email, next_url=next_url), 401
+
+        # Regenerate session cleanly to prevent session fixation.
+        session.clear()
+        session.permanent = True
+        session["user_id"] = user["id"]
+        session["user_role"] = user["role"]
+        session["user_name"] = user["full_name"]
+        session["_csrf_token"] = secrets.token_urlsafe(32)
+
+        flash(f"Welcome back, {user['full_name']}.", "success")
+
+        if is_safe_redirect_url(next_url) and next_url.startswith("/admin"):
+            return redirect(next_url)
+        return redirect(url_for("admin_dashboard"))
+
+    return render_template("auth/admin_login.html", errors=errors, email=email, next_url=next_url)
 
 
 @auth_bp.route("/logout", methods=["POST"])

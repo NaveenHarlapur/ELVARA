@@ -648,3 +648,161 @@
     }
   });
 })();
+
+/* ==========================================================================
+   Step 6 — Phase 1: Admin Dashboard Live Overview Refresh
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const root = document.querySelector("[data-admin-dashboard]");
+  if (!root) return;
+
+  const refreshBtn = root.querySelector("[data-admin-refresh]");
+  const retryBtn = root.querySelector("[data-admin-retry]");
+  const loadingBox = root.querySelector("[data-admin-loading]");
+  const errorBox = root.querySelector("[data-admin-error]");
+  const errorMsg = root.querySelector("[data-admin-error-msg]");
+  const kpiGrid = root.querySelector("[data-admin-kpis]");
+  const syncDot = root.querySelector("[data-admin-sync-dot]");
+  const syncLabel = root.querySelector("[data-admin-sync-label]");
+  const refreshedEl = root.querySelector("[data-admin-refreshed]");
+  const unitsEl = root.querySelector("[data-kpi-units]");
+  const emptyWrap = root.querySelector("[data-admin-returns-empty]");
+  const tableWrap = root.querySelector("[data-admin-returns-table-wrap]");
+  const tbody = root.querySelector("[data-admin-returns-tbody]");
+
+  if (!refreshBtn) return;
+
+  const overviewUrl = refreshBtn.getAttribute("data-overview-url");
+  if (!overviewUrl) return;
+
+  function setLoading(isLoading) {
+    if (loadingBox) loadingBox.hidden = !isLoading;
+    if (kpiGrid) kpiGrid.classList.toggle("is-loading", isLoading);
+    refreshBtn.disabled = isLoading;
+    refreshBtn.textContent = isLoading ? "Refreshing…" : "Refresh Overview";
+  }
+
+  function renderOverview(data) {
+    const stats = data.return_stats || {};
+    ["total", "pending", "approved", "rejected", "collected"].forEach(function (key) {
+      const el = root.querySelector('[data-kpi="' + key + '"]');
+      if (el && stats[key] !== undefined) {
+        el.textContent = String(stats[key]);
+      }
+    });
+
+    if (unitsEl) {
+      const units = Number(data.collected_units || 0);
+      unitsEl.textContent = units > 0 ? units + " units disposed" : "Completed handoffs";
+    }
+
+    if (syncDot) {
+      syncDot.classList.toggle("is-live", Boolean(data.connected));
+      syncDot.classList.toggle("is-offline", !data.connected);
+    }
+    if (syncLabel) {
+      syncLabel.textContent = data.connected ? "Supabase Live Sync" : "Supabase Unavailable";
+    }
+    if (refreshedEl && data.refreshed_at) {
+      refreshedEl.textContent = "Last synced: " + data.refreshed_at;
+    }
+
+    if (data.error) {
+      if (errorMsg) errorMsg.textContent = data.error;
+      if (errorBox) errorBox.hidden = false;
+    } else if (errorBox) {
+      errorBox.hidden = true;
+    }
+
+    const rows = Array.isArray(data.recent_returns) ? data.recent_returns : [];
+    if (tbody && emptyWrap && tableWrap) {
+      tbody.innerHTML = "";
+      if (rows.length === 0) {
+        emptyWrap.hidden = false;
+        tableWrap.hidden = true;
+      } else {
+        rows.forEach(function (item) {
+          const tr = document.createElement("tr");
+
+          const tdMed = document.createElement("td");
+          tdMed.className = "cell-strong";
+          tdMed.textContent = item.medicine_name || "—";
+
+          const tdCat = document.createElement("td");
+          const catTag = document.createElement("span");
+          catTag.className = "category-tag";
+          catTag.textContent = item.category || "Other";
+          tdCat.appendChild(catTag);
+
+          const tdQty = document.createElement("td");
+          tdQty.className = "mono-num";
+          tdQty.textContent = String(item.quantity ?? "—");
+
+          const tdExp = document.createElement("td");
+          tdExp.className = "mono-num";
+          tdExp.textContent = item.expiry_date_display || "—";
+
+          const tdBy = document.createElement("td");
+          const byName = document.createElement("div");
+          byName.textContent = item.submitted_by || "Registered User";
+          const byEmail = document.createElement("div");
+          byEmail.className = "cell-muted";
+          byEmail.textContent = item.submitted_email || "—";
+          tdBy.appendChild(byName);
+          tdBy.appendChild(byEmail);
+
+          const tdSub = document.createElement("td");
+          tdSub.className = "mono-num cell-muted";
+          tdSub.textContent = item.created_at_display || "—";
+
+          const tdStatus = document.createElement("td");
+          const pill = document.createElement("span");
+          const status = item.status || "Pending";
+          pill.className = "status-pill status-pill--" + status.toLowerCase();
+          pill.textContent = status;
+          tdStatus.appendChild(pill);
+
+          tr.append(tdMed, tdCat, tdQty, tdExp, tdBy, tdSub, tdStatus);
+          tbody.appendChild(tr);
+        });
+        emptyWrap.hidden = true;
+        tableWrap.hidden = false;
+      }
+    }
+  }
+
+  async function refreshOverview() {
+    setLoading(true);
+    try {
+      const response = await fetch(overviewUrl, {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        credentials: "same-origin",
+      });
+      const payload = await response.json();
+      if (!response.ok && !payload.return_stats) {
+        if (errorMsg) {
+          errorMsg.textContent = payload.error || ("Refresh failed (HTTP " + response.status + ").");
+        }
+        if (errorBox) errorBox.hidden = false;
+        return;
+      }
+      renderOverview(payload);
+    } catch (err) {
+      console.error("Admin overview refresh failed:", err);
+      if (errorMsg) {
+        errorMsg.textContent = "Could not reach the server to refresh overview statistics.";
+      }
+      if (errorBox) errorBox.hidden = false;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  refreshBtn.addEventListener("click", refreshOverview);
+  if (retryBtn) {
+    retryBtn.addEventListener("click", refreshOverview);
+  }
+})();

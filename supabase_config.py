@@ -11,6 +11,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -18,7 +19,8 @@ logger = logging.getLogger(__name__)
 
 # Load `.env` from project root if present without overriding real env vars.
 _PROJECT_ROOT = Path(__file__).resolve().parent
-load_dotenv(dotenv_path=_PROJECT_ROOT / ".env", override=False)
+_ENV_PATH = _PROJECT_ROOT / ".env"
+load_dotenv(dotenv_path=_ENV_PATH, override=False)
 
 _PLACEHOLDER_MARKERS = ("your-project-ref", "your-supabase-key", "replace-me", "changeme")
 
@@ -36,12 +38,20 @@ class SupabaseConnectionError(RuntimeError):
 
 def _clean_env(name: str) -> str | None:
     """Return a stripped environment variable value, or None if unset/blank."""
-    raw = os.environ.get(name, "").strip()
+    raw = os.environ.get(name, "").strip().strip('"').strip("'").strip()
     if not raw:
         return None
     if any(marker in raw.lower() for marker in _PLACEHOLDER_MARKERS):
         return None
     return raw
+
+
+def _is_valid_supabase_url(url: str | None) -> bool:
+    """Verify SUPABASE_URL is a valid http(s) URL with a real host."""
+    if not url:
+        return False
+    parsed = urlparse(url)
+    return parsed.scheme in ("https", "http") and bool(parsed.netloc) and ":" not in parsed.scheme
 
 
 def detect_key_type(key: str | None) -> str:
@@ -58,6 +68,10 @@ def detect_key_type(key: str | None) -> str:
 
 def get_supabase_config() -> tuple[str | None, str | None]:
     """Read (SUPABASE_URL, SUPABASE_KEY) from the environment."""
+    # Re-check .env in case it was created after module import (never overrides existing env vars).
+    if _ENV_PATH.is_file():
+        load_dotenv(dotenv_path=_ENV_PATH, override=False)
+
     url = _clean_env("SUPABASE_URL")
     key = _clean_env("SUPABASE_KEY")
     if url:
@@ -68,9 +82,7 @@ def get_supabase_config() -> tuple[str | None, str | None]:
 def is_supabase_configured() -> bool:
     """Return True when both SUPABASE_URL and SUPABASE_KEY look usable."""
     url, key = get_supabase_config()
-    if not url or not key:
-        return False
-    return url.startswith("https://") or url.startswith("http://")
+    return _is_valid_supabase_url(url) and bool(key)
 
 
 def reset_supabase_client() -> None:
@@ -93,17 +105,26 @@ def get_supabase_client(*, force_refresh: bool = False) -> Any:
 
     url, key = get_supabase_config()
     if not url or not key:
-        raise SupabaseNotConfiguredError(
-            "Supabase is not configured. Set SUPABASE_URL and SUPABASE_KEY in your environment or .env file."
+        logger.warning(
+            "Supabase config incomplete: env_file=%s url_present=%s key_present=%s",
+            _ENV_PATH.is_file(),
+            bool(url),
+            bool(key),
         )
-    if not (url.startswith("https://") or url.startswith("http://")):
         raise SupabaseNotConfiguredError(
-            "SUPABASE_URL must start with https:// or http://."
+            "Supabase is not configured. Set SUPABASE_URL and SUPABASE_KEY in your .env file."
+        )
+    if not _is_valid_supabase_url(url):
+        logger.warning("Supabase config invalid SUPABASE_URL format (host missing or malformed scheme).")
+        raise SupabaseNotConfiguredError(
+            "SUPABASE_URL is invalid. It must be a valid https://... URL (for example, https://<project-ref>.supabase.co)."
         )
 
     signature = (url, key)
     if not force_refresh and _cached_client is not None and _cached_signature == signature:
         return _cached_client
+
+    logger.info("Initializing Supabase client (key_type=%s).", detect_key_type(key))
 
     try:
         from supabase import create_client

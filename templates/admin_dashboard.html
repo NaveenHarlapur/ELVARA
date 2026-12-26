@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Admin Console — {{ project.name }}{% endblock %}
+{% block title %}Admin Dashboard — {{ project.name }}{% endblock %}
 
 {% block content %}
-<section class="dash-section">
+<section class="dash-section admin-section" data-admin-dashboard>
   <div class="container">
     <div class="dash-layout">
-      <!-- Sidebar -->
-      <aside class="dash-sidebar" aria-label="Admin navigation">
+      <!-- Sidebar Navigation -->
+      <aside class="dash-sidebar admin-sidebar" aria-label="Admin navigation">
         <div class="dash-user-card">
           <div class="dash-avatar dash-avatar--admin" aria-hidden="true">
             {{ user.full_name[0] | upper }}
@@ -22,7 +22,21 @@
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M12 3.5L19 6.5V12C19 16.2 15.8 19.4 12 20.5C8.2 19.4 5 16.2 5 12V6.5L12 3.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
             </svg>
-            Admin Overview
+            Overview
+          </a>
+          <a href="#admin-profile" class="dash-nav__link">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="8.5" r="3.5" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M5 19.5C5.8 16 8.6 14 12 14C15.4 14 18.2 16 19 19.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            Admin Profile
+          </a>
+          <a href="#recent-returns" class="dash-nav__link">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M4 11L12 5L20 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M6.5 9.5V19H17.5V9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Return Activity
           </a>
           <a href="#accounts" class="dash-nav__link">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -31,7 +45,7 @@
               <circle cx="16.5" cy="9.5" r="2.3" stroke="currentColor" stroke-width="1.5"/>
               <path d="M16 14.5C18.2 14.7 19.8 16.2 20.5 18.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
-            Accounts
+            Registered Accounts
           </a>
           <a href="{{ url_for('dashboard') }}" class="dash-nav__link">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -54,16 +68,52 @@
 
       <!-- Main Admin Area -->
       <div class="dash-main">
+        <!-- Admin Console Top Navigation Bar -->
+        <div class="admin-topbar" role="region" aria-label="Admin console status bar">
+          <div class="admin-topbar__status">
+            <span
+              class="admin-sync-dot {% if overview.connected %}is-live{% else %}is-offline{% endif %}"
+              data-admin-sync-dot
+              aria-hidden="true"
+            ></span>
+            <div>
+              <strong data-admin-sync-label>
+                {% if overview.connected %}
+                  Supabase Live Sync
+                {% else %}
+                  Supabase Unavailable
+                {% endif %}
+              </strong>
+              <span class="mono-num" data-admin-refreshed>
+                Last synced: {{ overview.refreshed_at }}
+              </span>
+            </div>
+          </div>
+
+          <div class="admin-topbar__actions">
+            <button
+              type="button"
+              class="btn btn--outline-sm"
+              data-admin-refresh
+              data-overview-url="{{ url_for('admin_overview_api') }}"
+            >
+              Refresh Overview
+            </button>
+          </div>
+        </div>
+
+        <!-- Welcome Header -->
         <div class="dash-welcome dash-welcome--admin" id="admin-overview">
           <div>
             <p class="eyebrow eyebrow--light">
               <span class="eyebrow__rule eyebrow__rule--yellow" aria-hidden="true"></span>
-              Protected Area &middot; Admin Role Only
+              Step 6 &middot; Phase 1 &middot; Admin Foundation
             </p>
-            <h1 class="dash-welcome__title">Admin Dashboard Placeholder</h1>
+            <h1 class="dash-welcome__title">ELVARA Operations Overview</h1>
             <p class="dash-welcome__text">
-              Signed in as {{ user.email }}. Full return-review queues,
-              collection coordination, and disposal logs will be added in later phases.
+              Real-time medicine return metrics and household stewardship
+              summary powered by Supabase PostgreSQL. Request review and status
+              management actions will arrive in the next phase.
             </p>
           </div>
           <div class="dash-welcome__badge">
@@ -72,31 +122,182 @@
           </div>
         </div>
 
-        <!-- Summary Metrics -->
-        <div class="admin-stats">
-          <div class="stat-tile">
-            <span class="mono-label">Total Accounts</span>
-            <strong class="stat-tile__value mono-num">{{ stats.total_users }}</strong>
-          </div>
-          <div class="stat-tile">
-            <span class="mono-label">Standard Users</span>
-            <strong class="stat-tile__value mono-num">{{ stats.standard_users }}</strong>
-          </div>
-          <div class="stat-tile">
-            <span class="mono-label">Administrators</span>
-            <strong class="stat-tile__value mono-num">{{ stats.admins }}</strong>
-          </div>
-          <div class="stat-tile stat-tile--muted">
-            <span class="mono-label">Return Requests</span>
-            <strong class="stat-tile__value">Phase 3</strong>
+        <!-- Loading State (shown while refreshing via /admin/api/overview) -->
+        <div class="admin-loading" data-admin-loading hidden aria-live="polite">
+          <div class="ocr-spinner" aria-hidden="true"></div>
+          <div>
+            <strong>Refreshing live statistics from Supabase…</strong>
+            <span>Fetching latest medicine return counts and account totals.</span>
           </div>
         </div>
+
+        <!-- Error State -->
+        <div
+          class="form-alert form-alert--error admin-error-box"
+          role="alert"
+          data-admin-error
+          {% if not overview.error %}hidden{% endif %}
+        >
+          <strong>Unable to load live Supabase statistics</strong>
+          <p data-admin-error-msg>{{ overview.error or '' }}</p>
+          <button
+            type="button"
+            class="btn btn--outline-sm"
+            style="margin-top: 0.65rem;"
+            data-admin-retry
+          >
+            Retry Connection
+          </button>
+        </div>
+
+        <!-- 5 Overview KPI Cards -->
+        <section aria-label="Medicine return overview statistics">
+          <div class="admin-kpi-grid" data-admin-kpis>
+            <article class="stat-tile admin-kpi-card">
+              <span class="mono-label">Total Requests</span>
+              <strong class="stat-tile__value mono-num" data-kpi="total">{{ return_stats.total }}</strong>
+              <span class="admin-kpi-sub">All submitted returns</span>
+            </article>
+
+            <article class="stat-tile stat-tile--pending admin-kpi-card">
+              <span class="mono-label">Pending Requests</span>
+              <strong class="stat-tile__value mono-num" data-kpi="pending">{{ return_stats.pending }}</strong>
+              <span class="admin-kpi-sub">Awaiting admin review</span>
+            </article>
+
+            <article class="stat-tile stat-tile--approved admin-kpi-card">
+              <span class="mono-label">Approved Requests</span>
+              <strong class="stat-tile__value mono-num" data-kpi="approved">{{ return_stats.approved }}</strong>
+              <span class="admin-kpi-sub">Cleared for collection</span>
+            </article>
+
+            <article class="stat-tile stat-tile--rejected admin-kpi-card">
+              <span class="mono-label">Rejected Requests</span>
+              <strong class="stat-tile__value mono-num" data-kpi="rejected">{{ return_stats.rejected }}</strong>
+              <span class="admin-kpi-sub">Ineligible or incomplete</span>
+            </article>
+
+            <article class="stat-tile stat-tile--collected admin-kpi-card">
+              <span class="mono-label">Collected Medicines</span>
+              <strong class="stat-tile__value mono-num" data-kpi="collected">{{ return_stats.collected }}</strong>
+              <span class="admin-kpi-sub" data-kpi-units>
+                {% if overview.collected_units > 0 %}
+                  {{ overview.collected_units }} units disposed
+                {% else %}
+                  Completed handoffs
+                {% endif %}
+              </span>
+            </article>
+          </div>
+        </section>
+
+        <!-- Admin Profile Section -->
+        <section class="dash-panel" id="admin-profile" aria-labelledby="admin-profile-heading">
+          <div class="dash-panel__head">
+            <div>
+              <p class="mono-label">Authenticated Session</p>
+              <h2 class="dash-panel__title" id="admin-profile-heading">Admin Profile</h2>
+            </div>
+            <span class="role-badge role-badge--admin">Role: Administrator</span>
+          </div>
+
+          <dl class="profile-grid">
+            <div class="profile-field">
+              <dt>Full Name</dt>
+              <dd>{{ user.full_name }}</dd>
+            </div>
+            <div class="profile-field">
+              <dt>Email Address</dt>
+              <dd>{{ user.email }}</dd>
+            </div>
+            <div class="profile-field">
+              <dt>Phone Number</dt>
+              <dd class="mono-num">{{ user.phone }}</dd>
+            </div>
+            <div class="profile-field">
+              <dt>Admin Since</dt>
+              <dd class="mono-num">{{ user.created_at }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- Recent Medicine Return Activity (Read-Only Foundation View) -->
+        <section class="dash-panel" id="recent-returns" aria-labelledby="recent-returns-heading">
+          <div class="dash-panel__head">
+            <div>
+              <p class="mono-label">Supabase Cloud Ledger &middot; Read-Only Overview</p>
+              <h2 class="dash-panel__title" id="recent-returns-heading">Recent Medicine Return Requests</h2>
+            </div>
+            <span class="impact-badge">Phase 1 &middot; Read-Only</span>
+          </div>
+
+          <div data-admin-returns-empty {% if recent_returns %}hidden{% endif %}>
+            <div class="empty-state">
+              <div class="empty-state__icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                  <path d="M4 11L12 5L20 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M6.5 9.5V19H17.5V9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <h3>No medicine return requests yet.</h3>
+              <p>
+                {% if overview.error %}
+                  Live return activity cannot be displayed until Supabase is connected.
+                {% else %}
+                  Once household users submit medicine return requests, the latest entries and live status counts will appear here automatically.
+                {% endif %}
+              </p>
+            </div>
+          </div>
+
+          <div class="table-wrap" data-admin-returns-table-wrap {% if not recent_returns %}hidden{% endif %}>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Medicine</th>
+                  <th>Category</th>
+                  <th>Qty</th>
+                  <th>Expiry</th>
+                  <th>Submitted By</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody data-admin-returns-tbody>
+                {% for item in recent_returns %}
+                  <tr>
+                    <td class="cell-strong">{{ item.medicine_name }}</td>
+                    <td><span class="category-tag">{{ item.category }}</span></td>
+                    <td class="mono-num">{{ item.quantity }}</td>
+                    <td class="mono-num">{{ item.expiry_date_display }}</td>
+                    <td>
+                      <div>{{ item.submitted_by }}</div>
+                      <div class="cell-muted">{{ item.submitted_email }}</div>
+                    </td>
+                    <td class="mono-num cell-muted">{{ item.created_at_display }}</td>
+                    <td>
+                      <span class="status-pill status-pill--{{ item.status | lower }}">
+                        {{ item.status }}
+                      </span>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         <!-- Registered Accounts Directory -->
         <section class="dash-panel" id="accounts" aria-labelledby="accounts-heading">
           <div class="dash-panel__head">
             <div>
-              <p class="mono-label">SQLite Auth Store &middot; Supabase Synced Profiles</p>
+              <p class="mono-label">
+                {% if overview.connected %}
+                  Supabase User Profiles ({{ user_stats.total_users }} total &middot; {{ user_stats.standard_users }} users &middot; {{ user_stats.admins }} admins)
+                {% else %}
+                  Local Auth Store Fallback ({{ user_stats.total_users }} total)
+                {% endif %}
+              </p>
               <h2 class="dash-panel__title" id="accounts-heading">Registered Accounts</h2>
             </div>
             <span class="impact-badge">Read-Only</span>

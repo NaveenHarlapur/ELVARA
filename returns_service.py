@@ -128,9 +128,24 @@ def _raise_for_supabase_error(exc: Exception, operation: str) -> None:
         logger.warning("Supabase permission denied during %s (code=%s, key_type=%s)", operation, code, key_type)
         raise SupabaseConnectionError(f"Supabase access denied during {operation}. {hint}") from exc
 
-    logger.warning("Supabase error during %s (%s, code=%s)", operation, type(exc).__name__, code)
+    logger.warning(
+        "Supabase error during %s (%s, code=%s): %s",
+        operation,
+        type(exc).__name__,
+        code,
+        message[:240],
+    )
+    if code == "23503":
+        raise SupabaseConnectionError(
+            "Your account profile could not be matched in Supabase (foreign key mismatch). Please try submitting again."
+        ) from exc
+    if code == "23514":
+        raise ReturnValidationError(
+            "One or more fields did not satisfy Supabase database constraints. Please check medicine name, category, quantity, and expiry date."
+        ) from exc
+    detail = f" (code {code})" if code else ""
     raise SupabaseConnectionError(
-        f"Unable to complete {operation} in Supabase right now. Please try again."
+        f"Unable to complete {operation} in Supabase{detail}. Please check your .env credentials and try again."
     ) from exc
 
 
@@ -145,6 +160,24 @@ def _matches_image_signature(data: bytes, ext: str) -> bool:
     return False
 
 
+_REJECTION_MARKER_RE = re.compile(r"\n*\[Rejection Reason\]:\s*(.+?)\s*$", re.DOTALL)
+
+
+def extract_rejection_reason(row: dict[str, Any]) -> tuple[str | None, str | None]:
+    """Return (rejection_reason, clean_description) across pre- and post-migration schemas."""
+    dedicated = (row.get("rejection_reason") or "").strip() if isinstance(row.get("rejection_reason"), str) else ""
+    raw_desc = row.get("description") if isinstance(row.get("description"), str) else None
+    if dedicated:
+        return dedicated, raw_desc
+    if raw_desc:
+        match = _REJECTION_MARKER_RE.search(raw_desc)
+        if match:
+            reason = match.group(1).strip()
+            cleaned_desc = raw_desc[: match.start()].strip() or None
+            return reason, cleaned_desc
+    return None, raw_desc
+
+
 def _sanitize_return_row(row: dict[str, Any]) -> dict[str, Any]:
     """Return only approved columns and compute display-friendly formatted dates."""
     allowed = (
@@ -157,10 +190,20 @@ def _sanitize_return_row(row: dict[str, Any]) -> dict[str, Any]:
         "image_url",
         "description",
         "status",
+        "rejection_reason",
+        "reviewed_by",
+        "reviewed_at",
+        "collected_at",
         "created_at",
         "updated_at",
     )
-    clean = {field: row.get(field) for field in allowed}
+    clean = {field: row.get(field) for field in allowed if field in row or field in (
+        "id", "user_id", "medicine_name", "category", "expiry_date", "quantity",
+        "image_url", "description", "status", "created_at", "updated_at",
+    )}
+    reason, clean_desc = extract_rejection_reason(row)
+    clean["rejection_reason"] = reason
+    clean["description"] = clean_desc
     clean["created_at_display"] = _format_timestamp(clean.get("created_at"))
     clean["updated_at_display"] = _format_timestamp(clean.get("updated_at"))
     clean["expiry_date_display"] = _format_date(clean.get("expiry_date"))
@@ -290,7 +333,8 @@ def validate_image_file(file_storage: Any) -> dict[str, Any] | None:
         )
 
     claimed_mime = (getattr(file_storage, "mimetype", "") or "").lower().strip()
-    if claimed_mime and claimed_mime not in ALLOWED_MIME_TYPES and claimed_mime != "application/octet-stream":
+    accepted_mimes = ALLOWED_MIME_TYPES | {"image/pjpeg", "image/x-png", "application/octet-stream"}
+    if claimed_mime and claimed_mime not in accepted_mimes:
         raise ReturnValidationError(
             "Invalid image MIME type. Only JPG, PNG, and WebP images are accepted.",
             field="packaging_image",

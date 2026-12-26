@@ -20,6 +20,17 @@
       </div>
     </div>
 
+    {% if supabase_configured is defined and not supabase_configured %}
+      <div class="dash-notice ocr-setup-banner" role="alert">
+        <strong>Supabase database credentials are not configured yet.</strong>
+        <span>
+          Create a <code>.env</code> file from <code>.env.example</code> with
+          <code>SUPABASE_URL</code> and <code>SUPABASE_KEY</code> so medicine
+          return requests can be saved to Supabase.
+        </span>
+      </div>
+    {% endif %}
+
     <div class="return-layout">
       <!-- Primary Form Card -->
       <div class="return-form-card">
