@@ -82,35 +82,43 @@ security invoker
 set search_path = ''
 as $$
 begin
-  if current_user in ('anon', 'authenticated') and not private.is_admin() then
-    if tg_op = 'INSERT' then
-      if new.status is distinct from 'Pending' then
-        raise exception 'New medicine return requests must start with Pending status.'
-          using errcode = '42501';
-      end if;
-      if new.rejection_reason is not null
-         or new.reviewed_by is not null
-         or new.reviewed_at is not null
-         or new.collected_at is not null then
-        raise exception 'Users cannot set admin review or collection fields.'
-          using errcode = '42501';
-      end if;
-    elsif tg_op = 'UPDATE' then
-      if new.status is distinct from old.status then
-        raise exception 'Users cannot change medicine return request status.'
-          using errcode = '42501';
-      end if;
-      if new.user_id is distinct from old.user_id then
-        raise exception 'Users cannot reassign request ownership.'
-          using errcode = '42501';
-      end if;
-      if new.rejection_reason is distinct from old.rejection_reason
-         or new.reviewed_by is distinct from old.reviewed_by
-         or new.reviewed_at is distinct from old.reviewed_at
-         or new.collected_at is distinct from old.collected_at then
-        raise exception 'Users cannot modify admin review or collection fields.'
-          using errcode = '42501';
-      end if;
+  -- Separate IF + early return guarantees PL/pgSQL never plans or executes
+  -- private.is_admin() when called by service_role or postgres.
+  if current_user not in ('anon', 'authenticated') then
+    return new;
+  end if;
+
+  if private.is_admin() then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.status is distinct from 'Pending' then
+      raise exception 'New medicine return requests must start with Pending status.'
+        using errcode = '42501';
+    end if;
+    if new.rejection_reason is not null
+       or new.reviewed_by is not null
+       or new.reviewed_at is not null
+       or new.collected_at is not null then
+      raise exception 'Users cannot set admin review or collection fields.'
+        using errcode = '42501';
+    end if;
+  elsif tg_op = 'UPDATE' then
+    if new.status is distinct from old.status then
+      raise exception 'Users cannot change medicine return request status.'
+        using errcode = '42501';
+    end if;
+    if new.user_id is distinct from old.user_id then
+      raise exception 'Users cannot reassign request ownership.'
+        using errcode = '42501';
+    end if;
+    if new.rejection_reason is distinct from old.rejection_reason
+       or new.reviewed_by is distinct from old.reviewed_by
+       or new.reviewed_at is distinct from old.reviewed_at
+       or new.collected_at is distinct from old.collected_at then
+      raise exception 'Users cannot modify admin review or collection fields.'
+        using errcode = '42501';
     end if;
   end if;
   return new;
