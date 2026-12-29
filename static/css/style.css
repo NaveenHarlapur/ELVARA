@@ -375,29 +375,9 @@ ul, ol {
 .top-banner__inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 1rem;
   padding-block: 0.48rem;
-}
-
-.top-banner__text {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  color: #dce6de;
-}
-
-.top-banner__text strong {
-  color: var(--yellow);
-  font-weight: 500;
-}
-
-.top-banner__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--yellow);
-  flex-shrink: 0;
 }
 
 .top-banner__link {
