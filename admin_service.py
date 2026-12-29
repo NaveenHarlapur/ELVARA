@@ -379,7 +379,17 @@ def _update_return_status(
             resp = sb.table(RETURNS_TABLE).update(fallback_payload).eq("id", req_id).execute()
         else:
             code = getattr(exc, "code", None)
-            logger.error("Admin status update failed (%s, code=%s): %s", type(exc).__name__, code, str(exc)[:200])
+            message = getattr(exc, "message", None)
+            details = getattr(exc, "details", None)
+            hint = getattr(exc, "hint", None)
+            logger.error(
+                "Admin status update failed (%s, code=%s, message=%r, details=%r, hint=%r)",
+                type(exc).__name__,
+                code,
+                str(message)[:240] if message is not None else str(exc)[:240],
+                str(details)[:240] if details is not None else None,
+                str(hint)[:240] if hint is not None else None,
+            )
             raise SupabaseConnectionError(
                 f"Failed to update request status in Supabase (code {code})." if code else "Failed to update request status in Supabase."
             ) from exc

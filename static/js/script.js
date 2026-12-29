@@ -846,3 +846,170 @@
     retryBtn.addEventListener("click", refreshOverview);
   }
 })();
+
+/* ==========================================================================
+   Frontend Form Validation (Auth Forms Only)
+   - Validates on blur and on submit using alert() (no new UI components)
+   - Does not interfere with OCR, medicine return, logout, or admin actions
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  const NAME_REGEX = /^[A-Za-z][\s\S]*$/;
+  const PHONE_REGEX = /^\d{10}$/;
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  const authForms = document.querySelectorAll("form.auth-form");
+  if (!authForms.length) return;
+
+  let isHandlingValidation = false;
+
+  function getFieldLabel(field, form) {
+    if (field.id) {
+      const label = form.querySelector('label[for="' + field.id + '"]');
+      if (label && label.textContent) {
+        return label.textContent.replace(/\*/g, "").trim();
+      }
+    }
+    if (field.getAttribute("aria-label")) {
+      return field.getAttribute("aria-label").trim();
+    }
+    return field.name ? field.name.replace(/_/g, " ") : "This field";
+  }
+
+  function validateField(field, form) {
+    const rawValue = field.value || "";
+    const value = rawValue.trim();
+    const fieldName = (field.name || "").toLowerCase();
+    const fieldType = (field.type || "").toLowerCase();
+
+    if (field.hasAttribute("required") && !value) {
+      return getFieldLabel(field, form) + " is required.";
+    }
+
+    if (!value) {
+      return null;
+    }
+
+    if (fieldName === "full_name") {
+      if (!NAME_REGEX.test(value)) {
+        return "Name must start with a letter.";
+      }
+    } else if (fieldName === "phone" || fieldType === "tel") {
+      if (!PHONE_REGEX.test(value)) {
+        return "Phone number must contain exactly 10 digits.";
+      }
+    } else if (fieldName === "email" || fieldType === "email") {
+      if (!EMAIL_REGEX.test(value)) {
+        return "Please enter a valid email address.";
+      }
+    }
+
+    return null;
+  }
+
+  function showPopupAndFocus(field, message) {
+    isHandlingValidation = true;
+    try {
+      window.alert(message);
+    } finally {
+      window.setTimeout(function () {
+        if (typeof field.focus === "function") {
+          field.focus();
+        }
+        window.setTimeout(function () {
+          isHandlingValidation = false;
+        }, 0);
+      }, 0);
+    }
+  }
+
+  authForms.forEach(function (form) {
+    const fields = Array.from(form.querySelectorAll("input, select, textarea")).filter(function (el) {
+      const type = (el.type || "").toLowerCase();
+      return type !== "hidden" && type !== "submit" && type !== "button" && !el.disabled;
+    });
+
+    let lastAlertedField = null;
+    let lastAlertedValue = null;
+    let lastAlertedMessage = null;
+    let lastAlertTime = 0;
+
+    fields.forEach(function (field) {
+      field.addEventListener("input", function () {
+        if (lastAlertedField === field) {
+          lastAlertedField = null;
+          lastAlertedValue = null;
+          lastAlertedMessage = null;
+        }
+      });
+
+      field.addEventListener("blur", function (event) {
+        if (isHandlingValidation) return;
+
+        // Avoid duplicate popups when focus moves directly to submit,
+        // password toggle, or an external navigation link inside the card.
+        const nextTarget = event.relatedTarget;
+        if (nextTarget) {
+          if (
+            nextTarget.type === "submit" ||
+            nextTarget.hasAttribute("data-toggle-password") ||
+            nextTarget.tagName === "A"
+          ) {
+            return;
+          }
+          // Skip if leaving the form completely (e.g., clicking navbar links).
+          if (!form.contains(nextTarget)) {
+            return;
+          }
+        } else if (typeof document.hasFocus === "function" && !document.hasFocus()) {
+          // Ignore browser tab/window blur.
+          return;
+        }
+
+        const message = validateField(field, form);
+        if (!message) return;
+
+        const now = Date.now();
+        if (
+          lastAlertedField === field &&
+          lastAlertedValue === field.value &&
+          lastAlertedMessage === message
+        ) {
+          return;
+        }
+        if (now - lastAlertTime < 250) {
+          return;
+        }
+
+        lastAlertedField = field;
+        lastAlertedValue = field.value;
+        lastAlertedMessage = message;
+        lastAlertTime = now;
+
+        showPopupAndFocus(field, message);
+      });
+    });
+
+    form.addEventListener("submit", function (event) {
+      if (isHandlingValidation) {
+        event.preventDefault();
+        return;
+      }
+
+      for (let i = 0; i < fields.length; i++) {
+        const field = fields[i];
+        const message = validateField(field, form);
+        if (message) {
+          event.preventDefault();
+          lastAlertedField = field;
+          lastAlertedValue = field.value;
+          lastAlertedMessage = message;
+          lastAlertTime = Date.now();
+          showPopupAndFocus(field, message);
+          return;
+        }
+      }
+    });
+  });
+})();
